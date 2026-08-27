@@ -21,7 +21,7 @@
     </header>
 
     <nav class="tabs" aria-label="Navigation">
-      <button class="tab active" data-view="dashboard">Tableau</button>
+      <button class="tab active" data-view="dashboard">Accueil</button>
       <button class="tab" data-view="payments">Paiements</button>
       <button class="tab" data-view="workers">Travailleurs</button>
       <button class="tab" data-view="settings">Outils</button>
@@ -165,7 +165,7 @@
           <span class="eyebrow">TRAVAILLEUR</span>
           <h2 id="workerDialogTitle">Nouveau travailleur</h2>
         </div>
-        <button class="icon-btn" value="cancel" aria-label="Fermer">×</button>
+        <button class="icon-btn" type="button" data-close-dialog="workerDialog" aria-label="Fermer">×</button>
       </div>
       <input type="hidden" id="workerEditId" />
       <div class="form-grid one">
@@ -183,7 +183,7 @@
         </label>
       </div>
       <div class="modal-actions">
-        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn" type="button" data-close-dialog="workerDialog">Annuler</button>
         <button class="btn primary" id="saveWorkerBtn" value="default">Enregistrer</button>
       </div>
     </form>
@@ -196,7 +196,7 @@
           <span class="eyebrow">SALAIRE</span>
           <h2 id="paymentDialogTitle">Nouveau paiement</h2>
         </div>
-        <button class="icon-btn" value="cancel" aria-label="Fermer">×</button>
+        <button class="icon-btn" type="button" data-close-dialog="paymentDialog" aria-label="Fermer">×</button>
       </div>
       <input type="hidden" id="paymentEditId" />
       <div class="form-grid one">
@@ -225,7 +225,7 @@
         </label>
       </div>
       <div class="modal-actions">
-        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn" type="button" data-close-dialog="paymentDialog">Annuler</button>
         <button class="btn primary" id="savePaymentBtn" value="default">Enregistrer</button>
       </div>
     </form>
@@ -236,13 +236,22 @@
       <h2 id="confirmTitle">Confirmer</h2>
       <p id="confirmText"></p>
       <div class="modal-actions">
-        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn" type="button" data-close-dialog="confirmDialog">Annuler</button>
         <button class="btn danger" id="confirmActionBtn" value="default">Confirmer</button>
       </div>
     </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-close-dialog]');
+      if (!btn) return;
+      const dialog = document.getElementById(btn.dataset.closeDialog);
+      if (dialog && dialog.open) dialog.close();
+    });
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
