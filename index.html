@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101828" />
+  <title>BL3 Salaire</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">BOLEBOLE 3</div>
+        <h1>Paiement des salaires</h1>
+        <p>Registre simple, rapide et relié à WhatsApp.</p>
+      </div>
+      <button id="installBtn" class="btn ghost hidden">Installer</button>
+    </header>
+
+    <nav class="tabs" aria-label="Navigation">
+      <button class="tab active" data-view="dashboard">Tableau</button>
+      <button class="tab" data-view="payments">Paiements</button>
+      <button class="tab" data-view="workers">Travailleurs</button>
+      <button class="tab" data-view="settings">Outils</button>
+    </nav>
+
+    <main>
+      <section id="dashboard" class="view active">
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span>Travailleurs</span>
+            <strong id="statWorkers">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>Total enregistré</span>
+            <strong id="statTotal">0 FC</strong>
+          </article>
+          <article class="stat-card">
+            <span>Payé</span>
+            <strong id="statPaid">0 FC</strong>
+          </article>
+          <article class="stat-card">
+            <span>En attente</span>
+            <strong id="statPending">0 FC</strong>
+          </article>
+        </div>
+
+        <div class="action-row">
+          <button class="btn primary" id="quickPaymentBtn">+ Nouveau paiement</button>
+          <button class="btn" id="quickWorkerBtn">+ Travailleur</button>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Derniers paiements</h2>
+              <p>Les opérations les plus récentes.</p>
+            </div>
+          </div>
+          <div id="recentPayments" class="list"></div>
+        </section>
+      </section>
+
+      <section id="payments" class="view">
+        <section class="card">
+          <div class="card-head stack-mobile">
+            <div>
+              <h2>Registre des paiements</h2>
+              <p>N° · Noms · Montant · Téléphone · Observation</p>
+            </div>
+            <button class="btn primary" id="newPaymentBtn">+ Paiement</button>
+          </div>
+
+          <div class="filters">
+            <input id="paymentSearch" type="search" placeholder="Rechercher nom, téléphone, observation..." />
+            <select id="statusFilter">
+              <option value="all">Tous les statuts</option>
+              <option value="paid">Payé</option>
+              <option value="pending">En attente</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Noms</th>
+                  <th>Montant</th>
+                  <th>Téléphone</th>
+                  <th>Observation</th>
+                  <th>Date</th>
+                  <th>Statut</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsTable"></tbody>
+            </table>
+          </div>
+          <div id="paymentsEmpty" class="empty hidden">Aucun paiement trouvé.</div>
+        </section>
+      </section>
+
+      <section id="workers" class="view">
+        <section class="card">
+          <div class="card-head stack-mobile">
+            <div>
+              <h2>Travailleurs</h2>
+              <p>Chaque travailleur garde un identifiant permanent.</p>
+            </div>
+            <button class="btn primary" id="newWorkerBtn">+ Travailleur</button>
+          </div>
+          <div class="filters">
+            <input id="workerSearch" type="search" placeholder="Rechercher un travailleur..." />
+          </div>
+          <div id="workersList" class="worker-grid"></div>
+          <div id="workersEmpty" class="empty hidden">Aucun travailleur enregistré.</div>
+        </section>
+      </section>
+
+      <section id="settings" class="view">
+        <section class="card">
+          <h2>Export & sauvegarde</h2>
+          <p class="muted">Les données restent sur cet appareil. Faites une sauvegarde régulièrement.</p>
+          <div class="tool-grid">
+            <button class="btn" id="exportCsvBtn">Exporter CSV</button>
+            <button class="btn" id="backupBtn">Sauvegarde JSON</button>
+            <label class="btn file-btn">
+              Restaurer JSON
+              <input id="restoreInput" type="file" accept="application/json" />
+            </label>
+            <button class="btn danger-outline" id="clearBtn">Effacer toutes les données</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Configuration</h2>
+          <div class="form-grid">
+            <label>
+              Nom du site
+              <input id="siteNameInput" type="text" value="Bolebole 3" />
+            </label>
+            <label>
+              Devise
+              <select id="currencyInput">
+                <option value="FC">FC</option>
+                <option value="USD">USD</option>
+                <option value="CDF">CDF</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn primary" id="saveSettingsBtn">Enregistrer</button>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="workerDialog">
+    <form method="dialog" id="workerForm" class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">TRAVAILLEUR</span>
+          <h2 id="workerDialogTitle">Nouveau travailleur</h2>
+        </div>
+        <button class="icon-btn" value="cancel" aria-label="Fermer">×</button>
+      </div>
+      <input type="hidden" id="workerEditId" />
+      <div class="form-grid one">
+        <label>
+          Noms *
+          <input id="workerName" required autocomplete="name" placeholder="Ex. Jean Moke" />
+        </label>
+        <label>
+          Numéro téléphone / WhatsApp *
+          <input id="workerPhone" required inputmode="tel" placeholder="Ex. +243..." />
+        </label>
+        <label>
+          Observation
+          <textarea id="workerNote" rows="3" placeholder="Fonction, équipe, remarque..."></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn primary" id="saveWorkerBtn" value="default">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="paymentDialog">
+    <form method="dialog" id="paymentForm" class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">SALAIRE</span>
+          <h2 id="paymentDialogTitle">Nouveau paiement</h2>
+        </div>
+        <button class="icon-btn" value="cancel" aria-label="Fermer">×</button>
+      </div>
+      <input type="hidden" id="paymentEditId" />
+      <div class="form-grid one">
+        <label>
+          Travailleur *
+          <select id="paymentWorker" required></select>
+        </label>
+        <label>
+          Montant *
+          <input id="paymentAmount" type="number" min="0" step="0.01" required inputmode="decimal" placeholder="Ex. 150000" />
+        </label>
+        <label>
+          Date *
+          <input id="paymentDate" type="date" required />
+        </label>
+        <label>
+          Statut *
+          <select id="paymentStatus" required>
+            <option value="paid">Payé</option>
+            <option value="pending">En attente</option>
+          </select>
+        </label>
+        <label>
+          Observation
+          <textarea id="paymentObservation" rows="3" placeholder="Salaire complet, avance, retenue..."></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn primary" id="savePaymentBtn" value="default">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog">
+    <form method="dialog" class="modal-card compact">
+      <h2 id="confirmTitle">Confirmer</h2>
+      <p id="confirmText"></p>
+      <div class="modal-actions">
+        <button class="btn" value="cancel">Annuler</button>
+        <button class="btn danger" id="confirmActionBtn" value="default">Confirmer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
