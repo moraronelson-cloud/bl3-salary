@@ -4,12 +4,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101828" />
+  <meta name="google" content="notranslate" />
   <title>BL3 Salaire</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    .language-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+    .language-choices .lang-choice{min-height:50px;font-weight:800;border:1px solid #d0d5dd;background:#fff;color:#101828;border-radius:12px}
+    .language-choices .lang-choice.active{border-color:#155eef;box-shadow:0 0 0 3px rgba(21,94,239,.12)}
+    .lang-btn.active{outline:2px solid #84adff;outline-offset:1px}
+    @media(max-width:520px){#headerLanguageButtons{width:100%}#headerLanguageButtons .lang-btn{flex:1;min-width:44%}}
+  </style>
+
 </head>
-<body>
+<body class="notranslate">
   <div class="app-shell">
     <header class="topbar">
       <div>
@@ -17,7 +27,16 @@
         <h1>Paiement des salaires</h1>
         <p>Registre simple, rapide et relié à WhatsApp.</p>
       </div>
-      <button id="installBtn" class="btn ghost hidden">Installer</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <div id="headerLanguageButtons" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn ghost lang-btn" type="button" data-lang="fr">Français</button>
+          <button class="btn ghost lang-btn" type="button" data-lang="en">English</button>
+          <button class="btn ghost lang-btn" type="button" data-lang="zh">中文</button>
+          <button class="btn ghost lang-btn" type="button" data-lang="ln">Lingala</button>
+        </div>
+        <button id="logoutTopBtn" class="btn ghost">Déconnexion</button>
+        <button id="installBtn" class="btn ghost hidden">Installer</button>
+      </div>
     </header>
 
     <nav class="tabs" aria-label="Navigation">
@@ -156,6 +175,9 @@
         </section>
       </section>
     </main>
+    <footer style="text-align:center;color:#667085;font-size:.82rem;padding:18px 8px 4px">
+      <span id="developerCredit">Developed by Nelson Moraro</span>
+    </footer>
   </div>
 
   <dialog id="workerDialog">

@@ -14,6 +14,139 @@ let accessCode = localStorage.getItem(ACCESS_KEY) || '';
 let syncing = false;
 let currentRole = 'admin';
 
+const LANGUAGE_KEY='bl3_salary_language_v1';
+let currentLanguage=localStorage.getItem(LANGUAGE_KEY)||'fr';
+
+const I18N={
+fr:{
+home:'Accueil',payments:'Paiements',workers:'Travailleurs',tools:'Outils',logout:'Déconnexion',install:'Installer',
+title:'Paiement des salaires',subtitle:'Registre simple, rapide et relié à WhatsApp.',
+total:'Total enregistré',paid:'Payé',pending:'En attente',failed:'Échec',
+newPayment:'+ Nouveau paiement',newWorker:'+ Travailleur',recent:'Derniers paiements',recentSub:'Les opérations les plus récentes.',
+register:'Registre des paiements',registerSub:'N° · Noms · Montant · Téléphone · Observation',
+searchPay:'Rechercher nom, téléphone, observation...',allStatus:'Tous les statuts',
+workersSub:'Chaque travailleur garde un identifiant permanent.',searchWorker:'Rechercher un travailleur...',
+exportTitle:'Export & sauvegarde',exportNote:'Les données sont partagées et synchronisées. Exportez régulièrement pour vos archives.',
+exportExcel:'Exporter Excel (.xlsx)',backup:'Sauvegarde JSON',restore:'Restaurer JSON',clear:'Effacer toutes les données partagées',
+config:'Configuration',site:'Nom du site',currency:'Devise',save:'Enregistrer',cancel:'Annuler',
+worker:'Travailleur',newWorkerTitle:'Nouveau travailleur',names:'Noms *',phone:'Numéro téléphone / WhatsApp *',observation:'Observation',
+salary:'Salaire',newPaymentTitle:'Nouveau paiement',amount:'Montant *',date:'Date *',status:'Statut *',choose:'Choisir...',
+confirm:'Confirmer',accessTitle:'Accès au registre des salaires',
+accessText:'Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.',open:'Ouvrir le registre',
+sync:'Synchroniser maintenant',accountant:'Comptable',admin:'Admin',synced:'Synchronisé',
+process:'Traiter le paiement',reference:'Référence / transaction',processedBy:'Traité par',
+edit:'Modifier',delete:'Supprimer',pay:'Payer',developer:'Developed by Nelson Moraro'
+},
+en:{
+home:'Home',payments:'Payments',workers:'Workers',tools:'Tools',logout:'Logout',install:'Install',
+title:'Salary Payments',subtitle:'Simple, fast payroll register linked to WhatsApp.',
+total:'Total recorded',paid:'Paid',pending:'Pending',failed:'Failed',
+newPayment:'+ New payment',newWorker:'+ Worker',recent:'Recent payments',recentSub:'Most recent transactions.',
+register:'Payment register',registerSub:'No. · Names · Amount · Phone · Observation',
+searchPay:'Search name, phone, observation...',allStatus:'All statuses',
+workersSub:'Each worker keeps a permanent employee ID.',searchWorker:'Search worker...',
+exportTitle:'Export & backup',exportNote:'Data is shared and synchronized. Export regularly for your records.',
+exportExcel:'Export Excel (.xlsx)',backup:'JSON backup',restore:'Restore JSON',clear:'Delete all shared data',
+config:'Configuration',site:'Site name',currency:'Currency',save:'Save',cancel:'Cancel',
+worker:'Worker',newWorkerTitle:'New worker',names:'Names *',phone:'Phone / WhatsApp number *',observation:'Observation',
+salary:'Salary',newPaymentTitle:'New payment',amount:'Amount *',date:'Date *',status:'Status *',choose:'Choose...',
+confirm:'Confirm',accessTitle:'Salary register access',
+accessText:'Enter your access code. Your role determines what you can change.',open:'Open register',
+sync:'Sync now',accountant:'Accountant',admin:'Admin',synced:'Synced',
+process:'Process payment',reference:'Reference / transaction',processedBy:'Processed by',
+edit:'Edit',delete:'Delete',pay:'Pay',developer:'Developed by Nelson Moraro'
+},
+zh:{
+home:'首页',payments:'付款',workers:'工人',tools:'工具',logout:'退出',install:'安装',
+title:'工资支付',subtitle:'简单、快速，并可连接 WhatsApp 的工资登记系统。',
+total:'已登记总额',paid:'已支付',pending:'待处理',failed:'失败',
+newPayment:'+ 新付款',newWorker:'+ 新工人',recent:'最近付款',recentSub:'最近的付款记录。',
+register:'付款登记',registerSub:'编号 · 姓名 · 金额 · 电话 · 备注',
+searchPay:'搜索姓名、电话、备注...',allStatus:'全部状态',
+workersSub:'每位工人都有永久员工编号。',searchWorker:'搜索工人...',
+exportTitle:'导出与备份',exportNote:'数据为共享同步数据，请定期导出存档。',
+exportExcel:'导出 Excel (.xlsx)',backup:'JSON 备份',restore:'恢复 JSON',clear:'删除全部共享数据',
+config:'设置',site:'工地名称',currency:'货币',save:'保存',cancel:'取消',
+worker:'工人',newWorkerTitle:'新增工人',names:'姓名 *',phone:'电话 / WhatsApp *',observation:'备注',
+salary:'工资',newPaymentTitle:'新增付款',amount:'金额 *',date:'日期 *',status:'状态 *',choose:'选择...',
+confirm:'确认',accessTitle:'工资登记系统登录',
+accessText:'请输入访问代码。您的角色决定可修改的内容。',open:'进入系统',
+sync:'立即同步',accountant:'会计',admin:'管理员',synced:'已同步',
+process:'处理付款',reference:'付款参考号 / 交易号',processedBy:'处理人',
+edit:'编辑',delete:'删除',pay:'付款',developer:'Developed by Nelson Moraro'
+},
+ln:{
+home:'Ebandeli',payments:'Bafutami',workers:'Basali',tools:'Bisaleli',logout:'Bima',install:'Tya app',
+title:'Kofuta salaire',subtitle:'Registre ya salaire ya pete, ya mbangu mpe ekangani na WhatsApp.',
+total:'Nyonso ekomami',paid:'Efutami',pending:'Ezali kozela',failed:'Elongi te',
+newPayment:'+ Kofuta sika',newWorker:'+ Mosali',recent:'Bafutami ya sika',recentSub:'Makambo ya suka oyo esalemaki.',
+register:'Registre ya bafutami',registerSub:'N° · Bakombo · Mbongo · Téléphone · Observation',
+searchPay:'Luka kombo, téléphone, observation...',allStatus:'Statut nyonso',
+workersSub:'Mosali nyonso azali na numéro na ye ya libela.',searchWorker:'Luka mosali...',
+exportTitle:'Export & sauvegarde',exportNote:'Ba données ezali partagé mpe ezali ko synchroniser. Sala export mbala na mbala.',
+exportExcel:'Exporter Excel (.xlsx)',backup:'Sauvegarde JSON',restore:'Restaurer JSON',clear:'Longola ba données nyonso ya partagé',
+config:'Configuration',site:'Kombo ya site',currency:'Devise',save:'Bomba',cancel:'Tika',
+worker:'Mosali',newWorkerTitle:'Mosali ya sika',names:'Bakombo *',phone:'Numéro téléphone / WhatsApp *',observation:'Observation',
+salary:'Salaire',newPaymentTitle:'Kofuta sika',amount:'Montant *',date:'Mokolo *',status:'Statut *',choose:'Pona...',
+confirm:'Ndima',accessTitle:'Kokota na registre ya salaire',
+accessText:'Koma code ya accès. Role na yo nde ekopesa yo makoki ya kobongola makambo.',open:'Kota na registre',
+sync:'Synchroniser sikoyo',accountant:'Comptable',admin:'Admin',synced:'Synchronisé',
+process:'Sala paiement',reference:'Référence / transaction',processedBy:'Esalemi na',
+edit:'Bongisa',delete:'Longola',pay:'Futa',developer:'Developed by Nelson Moraro'
+}
+};
+function t(k){return I18N[currentLanguage]?.[k]||I18N.fr[k]||k;}
+function setTxt(sel,key){const el=document.querySelector(sel);if(el)el.textContent=t(key);}
+function setPh(sel,key){const el=document.querySelector(sel);if(el)el.placeholder=t(key);}
+function translateStaticUI(){
+  document.documentElement.lang=currentLanguage==='zh'?'zh-CN':currentLanguage;
+  setTxt('.tab[data-view="dashboard"]','home');setTxt('.tab[data-view="payments"]','payments');
+  setTxt('.tab[data-view="workers"]','workers');setTxt('.tab[data-view="settings"]','tools');
+  setTxt('#logoutTopBtn','logout');setTxt('#installBtn','install');setTxt('.topbar h1','title');setTxt('.topbar p','subtitle');
+  const st=document.querySelectorAll('.stat-card span');if(st[0])st[0].textContent=t('workers');if(st[1])st[1].textContent=t('total');if(st[2])st[2].textContent=t('paid');if(st[3])st[3].textContent=t('pending');
+  setTxt('#quickPaymentBtn','newPayment');setTxt('#quickWorkerBtn','newWorker');
+  const dh=document.querySelector('#dashboard .card h2');if(dh)dh.textContent=t('recent');
+  const dp=document.querySelector('#dashboard .card p');if(dp)dp.textContent=t('recentSub');
+  const ph=document.querySelector('#payments .card h2');if(ph)ph.textContent=t('register');
+  const pp=document.querySelector('#payments .card-head p');if(pp)pp.textContent=t('registerSub');
+  setPh('#paymentSearch','searchPay');const sf=$('statusFilter');if(sf){sf.options[0].text=t('allStatus');sf.options[1].text=t('paid');sf.options[2].text=t('pending');}
+  const wh=document.querySelector('#workers .card h2');if(wh)wh.textContent=t('workers');const wp=document.querySelector('#workers .card-head p');if(wp)wp.textContent=t('workersSub');setPh('#workerSearch','searchWorker');
+  const cards=document.querySelectorAll('#settings .card');if(cards[0]){cards[0].querySelector('h2').textContent=t('exportTitle');cards[0].querySelector('p').textContent=t('exportNote');}
+  setTxt('#exportCsvBtn','exportExcel');setTxt('#backupBtn','backup');setTxt('#clearBtn','clear');
+  const restore=document.querySelector('label.file-btn');if(restore&&restore.firstChild)restore.firstChild.nodeValue=t('restore')+' ';
+  if(cards[1])cards[1].querySelector('h2').textContent=t('config');setTxt('#saveSettingsBtn','save');
+  const cfl=cards[1]?.querySelectorAll('label');if(cfl?.[0])cfl[0].childNodes[0].nodeValue=t('site')+'\n              ';if(cfl?.[1])cfl[1].childNodes[0].nodeValue=t('currency')+'\n              ';
+  setTxt('#workerDialog .eyebrow','worker');setTxt('#workerDialogTitle','newWorkerTitle');setTxt('#saveWorkerBtn','save');
+  const wl=$('workerDialog')?.querySelectorAll('label');if(wl?.[0])wl[0].childNodes[0].nodeValue=t('names')+'\n          ';if(wl?.[1])wl[1].childNodes[0].nodeValue=t('phone')+'\n          ';if(wl?.[2])wl[2].childNodes[0].nodeValue=t('observation')+'\n          ';
+  const wc=$('workerDialog')?.querySelector('.modal-actions [data-close-dialog]');if(wc)wc.textContent=t('cancel');
+  setTxt('#paymentDialog .eyebrow','salary');setTxt('#paymentDialogTitle','newPaymentTitle');setTxt('#savePaymentBtn','save');
+  const pl=$('paymentDialog')?.querySelectorAll('label');if(pl?.[0])pl[0].childNodes[0].nodeValue=t('worker')+' *\n          ';if(pl?.[1])pl[1].childNodes[0].nodeValue=t('amount')+'\n          ';if(pl?.[2])pl[2].childNodes[0].nodeValue=t('date')+'\n          ';if(pl?.[3])pl[3].childNodes[0].nodeValue=t('status')+'\n          ';if(pl?.[4])pl[4].childNodes[0].nodeValue=t('observation')+'\n          ';
+  const pc=$('paymentDialog')?.querySelector('.modal-actions [data-close-dialog]');if(pc)pc.textContent=t('cancel');
+  setTxt('#confirmTitle','confirm');const cc=$('confirmDialog')?.querySelector('.modal-actions [data-close-dialog]');if(cc)cc.textContent=t('cancel');
+  setTxt('#developerCredit','developer');
+  if($('accessOverlay')){$('accessOverlay').querySelector('h2').textContent=t('accessTitle');$('accessOverlay').querySelector('p').textContent=t('accessText');setTxt('#accessLoginBtn','open');}
+  if($('syncNowBtn'))setTxt('#syncNowBtn','sync');if($('logoutBtn'))setTxt('#logoutBtn','logout');
+  if($('processDialog')){$('processDialog').querySelector('h2').textContent=t('process');const ls=$('processDialog').querySelectorAll('label');if(ls[1])ls[1].childNodes[0].nodeValue=t('reference');if(ls[2])ls[2].childNodes[0].nodeValue=t('processedBy');const cb=$('processDialog').querySelector('.modal-actions [data-close-dialog]');if(cb)cb.textContent=t('cancel');setTxt('#processSaveBtn','save');}
+
+}
+function updateLanguageButtons(){
+  document.querySelectorAll('[data-lang]').forEach(btn=>btn.classList.toggle('active',btn.dataset.lang===currentLanguage));
+}
+function bindLanguageButtons(){
+  document.querySelectorAll('[data-lang]').forEach(btn=>{
+    btn.onclick=()=>changeLanguage(btn.dataset.lang);
+  });
+  updateLanguageButtons();
+}
+function changeLanguage(lang){
+  currentLanguage=lang;
+  localStorage.setItem(LANGUAGE_KEY,lang);
+  renderAll();
+  translateStaticUI();
+  updateLanguageButtons();
+}
+
+
 function loadSettings(){
   try { return {siteName:'Bolebole 3',currency:'FC',...(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'))}; }
   catch { return {siteName:'Bolebole 3',currency:'FC'}; }
@@ -78,7 +211,14 @@ function injectAccessUI(){
   `;
   document.head.appendChild(style);
   const overlay=document.createElement('div'); overlay.id='accessOverlay'; overlay.className='access-overlay hidden';
-  overlay.innerHTML=`<div class="access-box"><div class="eyebrow">BOLEBOLE 3</div><h2>Accès au registre des salaires</h2><p>Entrez le code d’accès partagé. Les données sont synchronisées entre les téléphones autorisés.</p><input id="accessCodeInput" type="password" autocomplete="current-password" placeholder="Code d’accès"><button id="accessLoginBtn" class="btn primary">Ouvrir le registre</button><div id="accessError" style="color:#b42318;margin-top:10px;font-size:.88rem"></div></div>`;
+  overlay.innerHTML=`<div class="access-box"><div class="eyebrow">BOLEBOLE 3</div><h2>Accès au registre des salaires</h2><p>Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.</p>
+  <div class="language-choices" aria-label="Choisir la langue">
+    <button type="button" class="lang-choice" data-lang="fr">Français</button>
+    <button type="button" class="lang-choice" data-lang="en">English</button>
+    <button type="button" class="lang-choice" data-lang="zh">中文</button>
+    <button type="button" class="lang-choice" data-lang="ln">Lingala</button>
+  </div>
+  <input id="accessCodeInput" type="password" autocomplete="current-password" placeholder="Code d’accès"><button id="accessLoginBtn" class="btn primary">Ouvrir le registre</button><div id="accessError" style="color:#b42318;margin-top:10px;font-size:.88rem"></div></div>`;
   document.body.appendChild(overlay);
   const pill=document.createElement('div'); pill.id='syncPill'; pill.className='sync-pill hidden'; pill.textContent='☁ Synchronisé'; document.body.appendChild(pill);
   $('accessLoginBtn').onclick=loginFromOverlay;
@@ -109,6 +249,9 @@ function injectAccessUI(){
   </form>`;
   document.body.appendChild(dlg);
   $('processSaveBtn').onclick=saveProcessedPayment;
+  if($('logoutTopBtn'))$('logoutTopBtn').onclick=()=>logout(true);
+  bindLanguageButtons();
+  translateStaticUI();
 }
 async function loginFromOverlay(){
   const input=$('accessCodeInput'); const err=$('accessError');
@@ -146,7 +289,7 @@ function applyRoleUI(){
   if(workerTab) workerTab.classList.toggle('hidden',accountant);
   if(accountant && document.querySelector('#workers.view.active')) switchView('payments');
   const pill=$('syncPill');
-  if(pill) pill.textContent=accountant?'☁ Comptable · Synchronisé':'☁ Admin · Synchronisé';
+  if(pill) pill.textContent=accountant?`☁ ${t('accountant')} · ${t('synced')}`:`☁ ${t('admin')} · ${t('synced')}`;
 }
 function openProcessPayment(id){
   const p=state.payments.find(x=>x.id===id); if(!p)return;
@@ -190,7 +333,7 @@ function renderDashboard(){
   const pending=state.payments.filter(p=>p.status==='pending').reduce((s,p)=>s+Number(p.amount||0),0);
   $('statWorkers').textContent=state.workers.length; $('statTotal').textContent=money(paid+pending); $('statPaid').textContent=money(paid); $('statPending').textContent=money(pending);
   const recent=state.payments.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,6);
-  $('recentPayments').innerHTML=recent.length?recent.map(p=>{const w=getWorker(p.workerId);return `<div class="list-item"><div><strong>${esc(w?.name||'Travailleur supprimé')}</strong><small>${formatDate(p.date)} · ${esc(p.observation||'Sans observation')}</small></div><div><strong>${money(p.amount)}</strong><span class="badge ${p.status}">${p.status==='paid'?'Payé':'En attente'}</span></div></div>`}).join(''):'<div class="empty">Aucun paiement enregistré.</div>';
+  $('recentPayments').innerHTML=recent.length?recent.map(p=>{const w=getWorker(p.workerId);return `<div class="list-item"><div><strong>${esc(w?.name||'Travailleur supprimé')}</strong><small>${formatDate(p.date)} · ${esc(p.observation||'Sans observation')}</small></div><div><strong>${money(p.amount)}</strong><span class="badge ${p.status}">${p.status==='paid'?t('paid'):t('pending')}</span></div></div>`}).join(''):'<div class="empty">Aucun paiement enregistré.</div>';
 }
 function renderWorkers(){
   const q=$('workerSearch').value.trim().toLowerCase();
@@ -200,7 +343,7 @@ function renderWorkers(){
     const totals=state.payments.filter(p=>p.workerId===w.id);
     const paid=totals.filter(p=>p.status==='paid').reduce((sum,p)=>sum+Number(p.amount||0),0);
     const actions=currentRole==='admin'
-      ? `<div class="actions"><button class="btn mini" data-action="pay-worker" data-id="${w.id}">Payer</button><button class="btn mini" data-action="edit-worker" data-id="${w.id}">Modifier</button><button class="btn mini danger-outline" data-action="delete-worker" data-id="${w.id}">Supprimer</button></div>`
+      ? `<div class="actions"><button class="btn mini" data-action="pay-worker" data-id="${w.id}">${t('pay')}</button><button class="btn mini" data-action="edit-worker" data-id="${w.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-worker" data-id="${w.id}">${t('delete')}</button></div>`
       : '';
     return `<article class="worker-card"><div class="worker-id">${workerCode(w)}</div><h3>${esc(w.name)}</h3><div class="worker-meta">${esc(w.phone)}${w.note?`<br>${esc(w.note)}`:''}<br>${totals.length} paiement(s) · ${money(paid)} payé</div>${actions}</article>`;
   }).join('');
@@ -219,18 +362,18 @@ function renderPayments(){
   $('paymentsEmpty').classList.toggle('hidden',payments.length>0);
   $('paymentsTable').innerHTML=payments.map(p=>{
     const w=getWorker(p.workerId);
-    const statusLabel=p.status==='paid'?'Payé':p.status==='failed'?'Échec':'En attente';
+    const statusLabel=p.status==='paid'?t('paid'):p.status==='failed'?t('failed'):t('pending');
     const statusClass=p.status==='paid'?'paid':'pending';
     const audit=p.paymentReference||p.processedBy
       ? `<div style="font-size:.75rem;color:#667085;margin-top:4px">${esc(p.paymentReference||'Sans réf.')}${p.processedBy?` · ${esc(p.processedBy)}`:''}</div>`:'';
     const actions=currentRole==='accountant'
-      ? `<button class="btn mini primary" data-action="process-payment" data-id="${p.id}">Traiter</button>`
-      : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">Modifier</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">Suppr.</button>`;
+      ? `<button class="btn mini primary" data-action="process-payment" data-id="${p.id}">${t('process')}</button>`
+      : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">Suppr.</button>`;
     return `<tr><td>${paymentNo(p)}</td><td><strong>${esc(w?.name||'Travailleur supprimé')}</strong></td><td>${money(p.amount)}</td><td>${esc(w?.phone||'—')}</td><td>${esc(p.observation||'—')}${audit}</td><td>${formatDate(p.date)}</td><td><span class="badge ${statusClass}">${statusLabel}</span></td><td><div class="actions">${actions}</div></td></tr>`;
   }).join('');
 }
 function renderSettings(){ $('siteNameInput').value=state.settings.siteName; $('currencyInput').value=state.settings.currency; }
-function renderAll(){ renderDashboard();renderPaymentWorkerOptions();renderPayments();renderWorkers();renderSettings();applyRoleUI(); }
+function renderAll(){renderDashboard();renderPaymentWorkerOptions();renderPayments();renderWorkers();renderSettings();applyRoleUI();translateStaticUI();}
 
 function openWorker(id=null){
   if(currentRole==='accountant') return toast('Accès administrateur requis');
