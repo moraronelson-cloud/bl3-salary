@@ -35,7 +35,13 @@ confirm:'Confirmer',accessTitle:'Accès au registre des salaires',
 accessText:'Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.',open:'Ouvrir le registre',
 sync:'Synchroniser maintenant',accountant:'Comptable',viewer:'Lecture seule',share:'Partager',accessCode:'Code d’accès',admin:'Admin',synced:'Synchronisé',
 process:'Traiter le paiement',reference:'Référence / transaction',processedBy:'Traité par',
-edit:'Modifier',delete:'Supprimer',pay:'Payer',developer:'Developed by Nelson Moraro'
+edit:'Modifier',delete:'Supprimer',pay:'Payer',developer:'Developed by Nelson Moraro',
+tableNo:'N°',tableNames:'Noms',tableAmount:'Montant',tablePhone:'Téléphone',tableObservation:'Observation',tableDate:'Date',tableStatus:'Statut',tableAction:'Action',
+noPayments:'Aucun paiement trouvé.',noWorkers:'Aucun travailleur enregistré.',noRecent:'Aucun paiement enregistré.',
+workerDeleted:'Travailleur supprimé',noObservation:'Sans observation',noReference:'Sans réf.',
+paymentCount:'paiement(s)',paidLower:'payé',addPayment:'+ Paiement',editWorkerTitle:'Modifier travailleur',editPaymentTitle:'Modifier paiement',
+requiredNamePhone:'Nom et téléphone obligatoires',adminRequired:'Accès administrateur requis',addWorkerFirst:'Ajoutez d’abord un travailleur',
+paymentSaved:'Paiement enregistré',paymentEdited:'Paiement modifié',workerSaved:'Travailleur ajouté',workerEdited:'Travailleur modifié',deleted:'Supprimé'
 },
 en:{
 home:'Home',payments:'Payments',workers:'Workers',tools:'Tools',logout:'Logout',install:'Install',
@@ -54,7 +60,13 @@ confirm:'Confirm',accessTitle:'Salary register access',
 accessText:'Enter your access code. Your role determines what you can change.',open:'Open register',
 sync:'Sync now',accountant:'Accountant',viewer:'View only',share:'Share',accessCode:'Access code',admin:'Admin',synced:'Synced',
 process:'Process payment',reference:'Reference / transaction',processedBy:'Processed by',
-edit:'Edit',delete:'Delete',pay:'Pay',developer:'Developed by Nelson Moraro'
+edit:'Edit',delete:'Delete',pay:'Pay',developer:'Developed by Nelson Moraro',
+tableNo:'No.',tableNames:'Names',tableAmount:'Amount',tablePhone:'Phone',tableObservation:'Observation',tableDate:'Date',tableStatus:'Status',tableAction:'Action',
+noPayments:'No payments found.',noWorkers:'No workers registered.',noRecent:'No payment recorded.',
+workerDeleted:'Deleted worker',noObservation:'No observation',noReference:'No ref.',
+paymentCount:'payment(s)',paidLower:'paid',addPayment:'+ Payment',editWorkerTitle:'Edit worker',editPaymentTitle:'Edit payment',
+requiredNamePhone:'Name and phone are required',adminRequired:'Administrator access required',addWorkerFirst:'Add a worker first',
+paymentSaved:'Payment recorded',paymentEdited:'Payment updated',workerSaved:'Worker added',workerEdited:'Worker updated',deleted:'Deleted'
 },
 zh:{
 home:'首页',payments:'付款',workers:'工人',tools:'工具',logout:'退出',install:'安装',
@@ -73,7 +85,13 @@ confirm:'确认',accessTitle:'工资登记系统登录',
 accessText:'请输入访问代码。您的角色决定可修改的内容。',open:'进入系统',
 sync:'立即同步',accountant:'会计',viewer:'只读',share:'分享',accessCode:'访问代码',admin:'管理员',synced:'已同步',
 process:'处理付款',reference:'付款参考号 / 交易号',processedBy:'处理人',
-edit:'编辑',delete:'删除',pay:'付款',developer:'Developed by Nelson Moraro'
+edit:'编辑',delete:'删除',pay:'付款',developer:'Developed by Nelson Moraro',
+tableNo:'编号',tableNames:'姓名',tableAmount:'金额',tablePhone:'电话',tableObservation:'备注',tableDate:'日期',tableStatus:'状态',tableAction:'操作',
+noPayments:'没有找到付款记录。',noWorkers:'尚未登记工人。',noRecent:'暂无付款记录。',
+workerDeleted:'已删除工人',noObservation:'无备注',noReference:'无参考号',
+paymentCount:'笔付款',paidLower:'已支付',addPayment:'+ 付款',editWorkerTitle:'编辑工人',editPaymentTitle:'编辑付款',
+requiredNamePhone:'姓名和电话为必填项',adminRequired:'需要管理员权限',addWorkerFirst:'请先添加工人',
+paymentSaved:'付款已登记',paymentEdited:'付款已更新',workerSaved:'工人已添加',workerEdited:'工人已更新',deleted:'已删除'
 },
 ln:{
 home:'Ebandeli',payments:'Bafutami',workers:'Basali',tools:'Bisaleli',logout:'Bima',install:'Tya app',
@@ -109,8 +127,14 @@ function translateStaticUI(){
   const dp=document.querySelector('#dashboard .card p');if(dp)dp.textContent=t('recentSub');
   const ph=document.querySelector('#payments .card h2');if(ph)ph.textContent=t('register');
   const pp=document.querySelector('#payments .card-head p');if(pp)pp.textContent=t('registerSub');
+  setTxt('#newPaymentBtn','addPayment');
   setPh('#paymentSearch','searchPay');const sf=$('statusFilter');if(sf){sf.options[0].text=t('allStatus');sf.options[1].text=t('paid');sf.options[2].text=t('pending');}
-  const wh=document.querySelector('#workers .card h2');if(wh)wh.textContent=t('workers');const wp=document.querySelector('#workers .card-head p');if(wp)wp.textContent=t('workersSub');setPh('#workerSearch','searchWorker');
+  const th=document.querySelectorAll('#payments thead th');
+  const thKeys=['tableNo','tableNames','tableAmount','tablePhone','tableObservation','tableDate','tableStatus','tableAction'];
+  th.forEach((el,i)=>{if(thKeys[i])el.textContent=t(thKeys[i]);});
+  setTxt('#paymentsEmpty','noPayments');
+  const wh=document.querySelector('#workers .card h2');if(wh)wh.textContent=t('workers');const wp=document.querySelector('#workers .card-head p');if(wp)wp.textContent=t('workersSub');
+  setTxt('#newWorkerBtn','newWorker');setPh('#workerSearch','searchWorker');setTxt('#workersEmpty','noWorkers');
   const cards=document.querySelectorAll('#settings .card');if(cards[0]){cards[0].querySelector('h2').textContent=t('exportTitle');cards[0].querySelector('p').textContent=t('exportNote');}
   setTxt('#exportCsvBtn','exportExcel');setTxt('#backupBtn','backup');setTxt('#clearBtn','clear');
   const restore=document.querySelector('label.file-btn');if(restore&&restore.firstChild)restore.firstChild.nodeValue=t('restore')+' ';
@@ -126,6 +150,7 @@ function translateStaticUI(){
   setTxt('#developerCredit','developer');
   if($('accessOverlay')){$('accessOverlay').querySelector('h2').textContent=t('accessTitle');$('accessOverlay').querySelector('p').textContent=t('accessText');setPh('#accessCodeInput','accessCode');setTxt('#accessLoginBtn','open');}
   if($('syncNowBtn'))setTxt('#syncNowBtn','sync');if($('logoutBtn'))setTxt('#logoutBtn','logout');
+  updateLanguageButtons();
   if($('processDialog')){$('processDialog').querySelector('h2').textContent=t('process');const ls=$('processDialog').querySelectorAll('label');if(ls[1])ls[1].childNodes[0].nodeValue=t('reference');if(ls[2])ls[2].childNodes[0].nodeValue=t('processedBy');const cb=$('processDialog').querySelector('.modal-actions [data-close-dialog]');if(cb)cb.textContent=t('cancel');setTxt('#processSaveBtn','save');}
 
 }
@@ -330,9 +355,11 @@ async function saveProcessedPayment(){
 
 function whatsappMessage(p){
   const w=getWorker(p.workerId); if(!w)return '';
-  const status=p.status==='paid'?'a été payé':'est en attente';
-  const obs=p.observation?` Observation: ${p.observation}.`:'';
-  return `Bonjour ${w.name}. Votre paiement de ${money(p.amount)} ${status} pour le ${formatDate(p.date)}.${obs} Site: ${state.settings.siteName}. Merci.`;
+  const obs=p.observation||'';
+  if(currentLanguage==='en') return `Hello ${w.name}. Your payment of ${money(p.amount)} is ${p.status==='paid'?'paid':'pending'} for ${formatDate(p.date)}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Thank you.`;
+  if(currentLanguage==='zh') return `${w.name}，您好。您在 ${formatDate(p.date)} 的付款 ${money(p.amount)} ${p.status==='paid'?'已支付':'待处理'}。${obs?`备注：${obs}。`:''}工地：${state.settings.siteName}。谢谢。`;
+  if(currentLanguage==='ln') return `Mbote ${w.name}. Paiement na yo ya ${money(p.amount)} mpo na ${formatDate(p.date)} ${p.status==='paid'?'efutami':'ezali kozela'}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Matondi.`;
+  return `Bonjour ${w.name}. Votre paiement de ${money(p.amount)} ${p.status==='paid'?'a été payé':'est en attente'} pour le ${formatDate(p.date)}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Merci.`;
 }
 function openWhatsApp(p){
   const w=getWorker(p.workerId); if(!w)return toast('Travailleur introuvable');
@@ -345,7 +372,7 @@ function renderDashboard(){
   const pending=state.payments.filter(p=>p.status==='pending').reduce((s,p)=>s+Number(p.amount||0),0);
   $('statWorkers').textContent=state.workers.length; $('statTotal').textContent=money(paid+pending); $('statPaid').textContent=money(paid); $('statPending').textContent=money(pending);
   const recent=state.payments.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,6);
-  $('recentPayments').innerHTML=recent.length?recent.map(p=>{const w=getWorker(p.workerId);return `<div class="list-item"><div><strong>${esc(w?.name||'Travailleur supprimé')}</strong><small>${formatDate(p.date)} · ${esc(p.observation||'Sans observation')}</small></div><div><strong>${money(p.amount)}</strong><span class="badge ${p.status}">${p.status==='paid'?t('paid'):t('pending')}</span></div></div>`}).join(''):'<div class="empty">Aucun paiement enregistré.</div>';
+  $('recentPayments').innerHTML=recent.length?recent.map(p=>{const w=getWorker(p.workerId);return `<div class="list-item"><div><strong>${esc(w?.name||t('workerDeleted'))}</strong><small>${formatDate(p.date)} · ${esc(p.observation||t('noObservation'))}</small></div><div><strong>${money(p.amount)}</strong><span class="badge ${p.status}">${p.status==='paid'?t('paid'):t('pending')}</span></div></div>`}).join(''):`<div class="empty">${t('noRecent')}</div>`;
 }
 function renderWorkers(){
   const q=$('workerSearch').value.trim().toLowerCase();
@@ -357,12 +384,12 @@ function renderWorkers(){
     const actions=currentRole==='admin'
       ? `<div class="actions"><button class="btn mini" data-action="pay-worker" data-id="${w.id}">${t('pay')}</button><button class="btn mini" data-action="edit-worker" data-id="${w.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-worker" data-id="${w.id}">${t('delete')}</button></div>`
       : '';
-    return `<article class="worker-card"><div class="worker-id">${workerCode(w)}</div><h3>${esc(w.name)}</h3><div class="worker-meta">${esc(w.phone)}${w.note?`<br>${esc(w.note)}`:''}<br>${totals.length} paiement(s) · ${money(paid)} payé</div>${actions}</article>`;
+    return `<article class="worker-card"><div class="worker-id">${workerCode(w)}</div><h3>${esc(w.name)}</h3><div class="worker-meta">${esc(w.phone)}${w.note?`<br>${esc(w.note)}`:''}<br>${totals.length} ${t('paymentCount')} · ${money(paid)} ${t('paidLower')}</div>${actions}</article>`;
   }).join('');
 }
 function renderPaymentWorkerOptions(){
   const current=$('paymentWorker').value;
-  $('paymentWorker').innerHTML='<option value="">Choisir...</option>'+state.workers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(w=>`<option value="${w.id}">${workerCode(w)} — ${esc(w.name)}</option>`).join('');
+  $('paymentWorker').innerHTML=`<option value="">${t('choose')}</option>`+state.workers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(w=>`<option value="${w.id}">${workerCode(w)} — ${esc(w.name)}</option>`).join('');
   if(state.workers.some(w=>w.id===current))$('paymentWorker').value=current;
 }
 function renderPayments(){
@@ -377,26 +404,26 @@ function renderPayments(){
     const statusLabel=p.status==='paid'?t('paid'):p.status==='failed'?t('failed'):t('pending');
     const statusClass=p.status==='paid'?'paid':'pending';
     const audit=p.paymentReference||p.processedBy
-      ? `<div style="font-size:.75rem;color:#667085;margin-top:4px">${esc(p.paymentReference||'Sans réf.')}${p.processedBy?` · ${esc(p.processedBy)}`:''}</div>`:'';
+      ? `<div style="font-size:.75rem;color:#667085;margin-top:4px">${esc(p.paymentReference||t('noReference'))}${p.processedBy?` · ${esc(p.processedBy)}`:''}</div>`:'';
     const actions=currentRole==='accountant'
       ? `<button class="btn mini primary" data-action="process-payment" data-id="${p.id}">${t('process')}</button>`
-      : currentRole==='viewer' ? `<span style="color:#667085;font-size:.8rem">${t('viewer')}</span>` : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">Suppr.</button>`;
-    return `<tr><td>${paymentNo(p)}</td><td><strong>${esc(w?.name||'Travailleur supprimé')}</strong></td><td>${money(p.amount)}</td><td>${esc(w?.phone||'—')}</td><td>${esc(p.observation||'—')}${audit}</td><td>${formatDate(p.date)}</td><td><span class="badge ${statusClass}">${statusLabel}</span></td><td><div class="actions">${actions}</div></td></tr>`;
+      : currentRole==='viewer' ? `<span style="color:#667085;font-size:.8rem">${t('viewer')}</span>` : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">${t('delete')}</button>`;
+    return `<tr><td>${paymentNo(p)}</td><td><strong>${esc(w?.name||t('workerDeleted'))}</strong></td><td>${money(p.amount)}</td><td>${esc(w?.phone||'—')}</td><td>${esc(p.observation||'—')}${audit}</td><td>${formatDate(p.date)}</td><td><span class="badge ${statusClass}">${statusLabel}</span></td><td><div class="actions">${actions}</div></td></tr>`;
   }).join('');
 }
 function renderSettings(){ $('siteNameInput').value=state.settings.siteName; $('currencyInput').value=state.settings.currency; }
 function renderAll(){renderDashboard();renderPaymentWorkerOptions();renderPayments();renderWorkers();renderSettings();applyRoleUI();translateStaticUI();}
 
 function openWorker(id=null){
-  if(currentRole!=='admin') return toast('Accès administrateur requis');
-  $('workerForm').reset();$('workerEditId').value='';$('workerDialogTitle').textContent=id?'Modifier travailleur':'Nouveau travailleur';
+  if(currentRole!=='admin') return toast(t('adminRequired'));
+  $('workerForm').reset();$('workerEditId').value='';$('workerDialogTitle').textContent=id?t('editWorkerTitle'):t('newWorkerTitle');
   if(id){const w=getWorker(id);if(!w)return;$('workerEditId').value=w.id;$('workerName').value=w.name;$('workerPhone').value=w.phone;$('workerNote').value=w.note||'';}
   $('workerDialog').showModal();
 }
 function openPayment(id=null,workerId=null){
-  if(currentRole!=='admin') return toast('Accès administrateur requis');
-  if(!state.workers.length){toast('Ajoutez d’abord un travailleur');return openWorker();}
-  $('paymentForm').reset();$('paymentEditId').value='';$('paymentDate').value=today();$('paymentStatus').value='paid';renderPaymentWorkerOptions();$('paymentDialogTitle').textContent=id?'Modifier paiement':'Nouveau paiement';
+  if(currentRole!=='admin') return toast(t('adminRequired'));
+  if(!state.workers.length){toast(t('addWorkerFirst'));return openWorker();}
+  $('paymentForm').reset();$('paymentEditId').value='';$('paymentDate').value=today();$('paymentStatus').value='paid';renderPaymentWorkerOptions();$('paymentDialogTitle').textContent=id?t('editPaymentTitle'):t('newPaymentTitle');
   if(id){const p=state.payments.find(x=>x.id===id);if(!p)return;$('paymentEditId').value=p.id;$('paymentWorker').value=p.workerId;$('paymentAmount').value=p.amount;$('paymentDate').value=p.date;$('paymentStatus').value=p.status;$('paymentObservation').value=p.observation||'';} else if(workerId){$('paymentWorker').value=workerId;}
   $('paymentDialog').showModal();
 }
@@ -405,14 +432,14 @@ function askConfirm(title,text,cb){$('confirmTitle').textContent=title;$('confir
 $('workerForm').addEventListener('submit',async e=>{
   if(e.submitter?.value==='cancel')return;e.preventDefault();
   const name=$('workerName').value.trim(),phone=$('workerPhone').value.trim(),note=$('workerNote').value.trim(),id=$('workerEditId').value;
-  if(!name||!phone)return toast('Nom et téléphone obligatoires');
-  try{await api('upsert_worker',{worker:{id:id||undefined,name,phone,note}});$('workerDialog').close();await syncData(true);toast(id?'Travailleur modifié':'Travailleur ajouté');}catch(err){toast(err.message);}
+  if(!name||!phone)return toast(t('requiredNamePhone'));
+  try{await api('upsert_worker',{worker:{id:id||undefined,name,phone,note}});$('workerDialog').close();await syncData(true);toast(id?t('workerEdited'):t('workerSaved'));}catch(err){toast(err.message);}
 });
 $('paymentForm').addEventListener('submit',async e=>{
   if(e.submitter?.value==='cancel')return;e.preventDefault();
   const workerId=$('paymentWorker').value,amount=Number($('paymentAmount').value),date=$('paymentDate').value,status=$('paymentStatus').value,observation=$('paymentObservation').value.trim(),id=$('paymentEditId').value;
   if(!workerId||!date||!(amount>=0))return toast('Complétez les champs obligatoires');
-  try{const out=await api('upsert_payment',{payment:{id:id||undefined,worker_id:workerId,amount,currency:state.settings.currency,payment_date:date,status,observation}});$('paymentDialog').close();await syncData(true);toast(id?'Paiement modifié':'Paiement enregistré');const payment=mapPayment(out.payment);if(status==='paid')setTimeout(()=>askConfirm('Envoyer le reçu WhatsApp ?','Le paiement est enregistré. Voulez-vous ouvrir WhatsApp avec le message déjà préparé ?',()=>openWhatsApp(payment)),120);}catch(err){toast(err.message);}
+  try{const out=await api('upsert_payment',{payment:{id:id||undefined,worker_id:workerId,amount,currency:state.settings.currency,payment_date:date,status,observation}});$('paymentDialog').close();await syncData(true);toast(id?t('paymentEdited'):t('paymentSaved'));const payment=mapPayment(out.payment);if(status==='paid')setTimeout(()=>askConfirm('Envoyer le reçu WhatsApp ?','Le paiement est enregistré. Voulez-vous ouvrir WhatsApp avec le message déjà préparé ?',()=>openWhatsApp(payment)),120);}catch(err){toast(err.message);}
 });
 $('confirmActionBtn').addEventListener('click',e=>{e.preventDefault();$('confirmDialog').close();const cb=confirmCallback;confirmCallback=null;cb?.();});
 

@@ -1,4 +1,4 @@
-const CACHE='bl3-salary-v8-nelson-banner';
+const CACHE='bl3-salary-v9-full-i18n';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([
