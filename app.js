@@ -33,7 +33,7 @@ worker:'Travailleur',newWorkerTitle:'Nouveau travailleur',names:'Noms *',phone:'
 salary:'Salaire',newPaymentTitle:'Nouveau paiement',amount:'Montant *',date:'Date *',status:'Statut *',choose:'Choisir...',
 confirm:'Confirmer',accessTitle:'Accès au registre des salaires',
 accessText:'Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.',open:'Ouvrir le registre',
-sync:'Synchroniser maintenant',accountant:'Comptable',admin:'Admin',synced:'Synchronisé',
+sync:'Synchroniser maintenant',accountant:'Comptable',viewer:'Lecture seule',share:'Partager',accessCode:'Code d’accès',admin:'Admin',synced:'Synchronisé',
 process:'Traiter le paiement',reference:'Référence / transaction',processedBy:'Traité par',
 edit:'Modifier',delete:'Supprimer',pay:'Payer',developer:'Developed by Nelson Moraro'
 },
@@ -52,7 +52,7 @@ worker:'Worker',newWorkerTitle:'New worker',names:'Names *',phone:'Phone / Whats
 salary:'Salary',newPaymentTitle:'New payment',amount:'Amount *',date:'Date *',status:'Status *',choose:'Choose...',
 confirm:'Confirm',accessTitle:'Salary register access',
 accessText:'Enter your access code. Your role determines what you can change.',open:'Open register',
-sync:'Sync now',accountant:'Accountant',admin:'Admin',synced:'Synced',
+sync:'Sync now',accountant:'Accountant',viewer:'View only',share:'Share',accessCode:'Access code',admin:'Admin',synced:'Synced',
 process:'Process payment',reference:'Reference / transaction',processedBy:'Processed by',
 edit:'Edit',delete:'Delete',pay:'Pay',developer:'Developed by Nelson Moraro'
 },
@@ -71,7 +71,7 @@ worker:'工人',newWorkerTitle:'新增工人',names:'姓名 *',phone:'电话 / W
 salary:'工资',newPaymentTitle:'新增付款',amount:'金额 *',date:'日期 *',status:'状态 *',choose:'选择...',
 confirm:'确认',accessTitle:'工资登记系统登录',
 accessText:'请输入访问代码。您的角色决定可修改的内容。',open:'进入系统',
-sync:'立即同步',accountant:'会计',admin:'管理员',synced:'已同步',
+sync:'立即同步',accountant:'会计',viewer:'只读',share:'分享',accessCode:'访问代码',admin:'管理员',synced:'已同步',
 process:'处理付款',reference:'付款参考号 / 交易号',processedBy:'处理人',
 edit:'编辑',delete:'删除',pay:'付款',developer:'Developed by Nelson Moraro'
 },
@@ -90,7 +90,7 @@ worker:'Mosali',newWorkerTitle:'Mosali ya sika',names:'Bakombo *',phone:'Numéro
 salary:'Salaire',newPaymentTitle:'Kofuta sika',amount:'Montant *',date:'Mokolo *',status:'Statut *',choose:'Pona...',
 confirm:'Ndima',accessTitle:'Kokota na registre ya salaire',
 accessText:'Koma code ya accès. Role na yo nde ekopesa yo makoki ya kobongola makambo.',open:'Kota na registre',
-sync:'Synchroniser sikoyo',accountant:'Comptable',admin:'Admin',synced:'Synchronisé',
+sync:'Synchroniser sikoyo',accountant:'Comptable',viewer:'Lecture seule',share:'Partager',accessCode:'Code d’accès',admin:'Admin',synced:'Synchronisé',
 process:'Sala paiement',reference:'Référence / transaction',processedBy:'Esalemi na',
 edit:'Bongisa',delete:'Longola',pay:'Futa',developer:'Developed by Nelson Moraro'
 }
@@ -102,7 +102,7 @@ function translateStaticUI(){
   document.documentElement.lang=currentLanguage==='zh'?'zh-CN':currentLanguage;
   setTxt('.tab[data-view="dashboard"]','home');setTxt('.tab[data-view="payments"]','payments');
   setTxt('.tab[data-view="workers"]','workers');setTxt('.tab[data-view="settings"]','tools');
-  setTxt('#logoutTopBtn','logout');setTxt('#installBtn','install');setTxt('.topbar h1','title');setTxt('.topbar p','subtitle');
+  setTxt('#shareTopBtn','share');setTxt('#logoutTopBtn','logout');setTxt('#installBtn','install');setTxt('.topbar h1','title');setTxt('.topbar p','subtitle');
   const st=document.querySelectorAll('.stat-card span');if(st[0])st[0].textContent=t('workers');if(st[1])st[1].textContent=t('total');if(st[2])st[2].textContent=t('paid');if(st[3])st[3].textContent=t('pending');
   setTxt('#quickPaymentBtn','newPayment');setTxt('#quickWorkerBtn','newWorker');
   const dh=document.querySelector('#dashboard .card h2');if(dh)dh.textContent=t('recent');
@@ -124,7 +124,7 @@ function translateStaticUI(){
   const pc=$('paymentDialog')?.querySelector('.modal-actions [data-close-dialog]');if(pc)pc.textContent=t('cancel');
   setTxt('#confirmTitle','confirm');const cc=$('confirmDialog')?.querySelector('.modal-actions [data-close-dialog]');if(cc)cc.textContent=t('cancel');
   setTxt('#developerCredit','developer');
-  if($('accessOverlay')){$('accessOverlay').querySelector('h2').textContent=t('accessTitle');$('accessOverlay').querySelector('p').textContent=t('accessText');setTxt('#accessLoginBtn','open');}
+  if($('accessOverlay')){$('accessOverlay').querySelector('h2').textContent=t('accessTitle');$('accessOverlay').querySelector('p').textContent=t('accessText');setPh('#accessCodeInput','accessCode');setTxt('#accessLoginBtn','open');}
   if($('syncNowBtn'))setTxt('#syncNowBtn','sync');if($('logoutBtn'))setTxt('#logoutBtn','logout');
   if($('processDialog')){$('processDialog').querySelector('h2').textContent=t('process');const ls=$('processDialog').querySelectorAll('label');if(ls[1])ls[1].childNodes[0].nodeValue=t('reference');if(ls[2])ls[2].childNodes[0].nodeValue=t('processedBy');const cb=$('processDialog').querySelector('.modal-actions [data-close-dialog]');if(cb)cb.textContent=t('cancel');setTxt('#processSaveBtn','save');}
 
@@ -249,6 +249,7 @@ function injectAccessUI(){
   </form>`;
   document.body.appendChild(dlg);
   $('processSaveBtn').onclick=saveProcessedPayment;
+  if($('shareTopBtn'))$('shareTopBtn').onclick=shareApp;
   if($('logoutTopBtn'))$('logoutTopBtn').onclick=()=>logout(true);
   bindLanguageButtons();
   translateStaticUI();
@@ -280,16 +281,27 @@ async function bootAuth(){
 }
 
 
+async function shareApp(){
+  const d={title:'BL3 Salary',text:'BL3 Salary — Developed by Nelson Moraro',url:'https://bl3-salary.pages.dev'};
+  try{
+    if(navigator.share) await navigator.share(d);
+    else if(navigator.clipboard){await navigator.clipboard.writeText(d.url);toast('Lien copié');}
+    else prompt('Copiez ce lien',d.url);
+  }catch(e){if(e?.name!=='AbortError')toast('Impossible de partager');}
+}
 function applyRoleUI(){
   const accountant=currentRole==='accountant';
-  ['newWorkerBtn','quickWorkerBtn','newPaymentBtn','quickPaymentBtn','clearBtn','saveSettingsBtn'].forEach(id=>{
-    const el=$(id); if(el) el.classList.toggle('hidden',accountant);
+  const viewer=currentRole==='viewer';
+  const restricted=accountant||viewer;
+  ['newWorkerBtn','quickWorkerBtn','newPaymentBtn','quickPaymentBtn','clearBtn','saveSettingsBtn','backupBtn'].forEach(id=>{
+    const el=$(id); if(el) el.classList.toggle('hidden',restricted);
   });
+  const restore=document.querySelector('label.file-btn'); if(restore) restore.classList.toggle('hidden',restricted);
   const workerTab=document.querySelector('.tab[data-view="workers"]');
   if(workerTab) workerTab.classList.toggle('hidden',accountant);
   if(accountant && document.querySelector('#workers.view.active')) switchView('payments');
   const pill=$('syncPill');
-  if(pill) pill.textContent=accountant?`☁ ${t('accountant')} · ${t('synced')}`:`☁ ${t('admin')} · ${t('synced')}`;
+  if(pill) pill.textContent=accountant?`☁ ${t('accountant')} · ${t('synced')}`:viewer?`☁ ${t('viewer')} · ${t('synced')}`:`☁ ${t('admin')} · ${t('synced')}`;
 }
 function openProcessPayment(id){
   const p=state.payments.find(x=>x.id===id); if(!p)return;
@@ -368,7 +380,7 @@ function renderPayments(){
       ? `<div style="font-size:.75rem;color:#667085;margin-top:4px">${esc(p.paymentReference||'Sans réf.')}${p.processedBy?` · ${esc(p.processedBy)}`:''}</div>`:'';
     const actions=currentRole==='accountant'
       ? `<button class="btn mini primary" data-action="process-payment" data-id="${p.id}">${t('process')}</button>`
-      : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">Suppr.</button>`;
+      : currentRole==='viewer' ? `<span style="color:#667085;font-size:.8rem">${t('viewer')}</span>` : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">Suppr.</button>`;
     return `<tr><td>${paymentNo(p)}</td><td><strong>${esc(w?.name||'Travailleur supprimé')}</strong></td><td>${money(p.amount)}</td><td>${esc(w?.phone||'—')}</td><td>${esc(p.observation||'—')}${audit}</td><td>${formatDate(p.date)}</td><td><span class="badge ${statusClass}">${statusLabel}</span></td><td><div class="actions">${actions}</div></td></tr>`;
   }).join('');
 }
@@ -376,13 +388,13 @@ function renderSettings(){ $('siteNameInput').value=state.settings.siteName; $('
 function renderAll(){renderDashboard();renderPaymentWorkerOptions();renderPayments();renderWorkers();renderSettings();applyRoleUI();translateStaticUI();}
 
 function openWorker(id=null){
-  if(currentRole==='accountant') return toast('Accès administrateur requis');
+  if(currentRole!=='admin') return toast('Accès administrateur requis');
   $('workerForm').reset();$('workerEditId').value='';$('workerDialogTitle').textContent=id?'Modifier travailleur':'Nouveau travailleur';
   if(id){const w=getWorker(id);if(!w)return;$('workerEditId').value=w.id;$('workerName').value=w.name;$('workerPhone').value=w.phone;$('workerNote').value=w.note||'';}
   $('workerDialog').showModal();
 }
 function openPayment(id=null,workerId=null){
-  if(currentRole==='accountant') return toast('Le comptable ne peut pas modifier le montant');
+  if(currentRole!=='admin') return toast('Accès administrateur requis');
   if(!state.workers.length){toast('Ajoutez d’abord un travailleur');return openWorker();}
   $('paymentForm').reset();$('paymentEditId').value='';$('paymentDate').value=today();$('paymentStatus').value='paid';renderPaymentWorkerOptions();$('paymentDialogTitle').textContent=id?'Modifier paiement':'Nouveau paiement';
   if(id){const p=state.payments.find(x=>x.id===id);if(!p)return;$('paymentEditId').value=p.id;$('paymentWorker').value=p.workerId;$('paymentAmount').value=p.amount;$('paymentDate').value=p.date;$('paymentStatus').value=p.status;$('paymentObservation').value=p.observation||'';} else if(workerId){$('paymentWorker').value=workerId;}
