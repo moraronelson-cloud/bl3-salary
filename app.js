@@ -1,612 +1,261 @@
-const API_URL = 'https://psqirjistwghakjnymtw.supabase.co/functions/v1/bl3-salary-api';
-const ACCESS_KEY = 'bl3_salary_access_code_v2';
-const SETTINGS_KEY = 'bl3_salary_settings_v2';
 
-const $ = (id) => document.getElementById(id);
-const today = () => new Date().toISOString().slice(0,10);
-const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-const digits = (phone='') => phone.replace(/[^\d]/g,'');
+const API_URL='https://psqirjistwghakjnymtw.supabase.co/functions/v1/bl3-salary-api';
+const APP_URL='https://bl3-salary.pages.dev';
+const ACCESS_KEY='bl3_salary_access_v11',LANG_KEY='bl3_salary_lang_v11';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const fmtDate=d=>{if(!d)return'—';const a=String(d).slice(0,10).split('-');return a.length===3?`${a[2]}/${a[1]}/${a[0]}`:String(d)};
+let currentLang=localStorage.getItem(LANG_KEY)||'en',accessCode=localStorage.getItem(ACCESS_KEY)||'',currentRole='',view='home',activeRoundId=null;
+const params=new URLSearchParams(location.search),scopeRoundId=params.get('scope')==='round'?params.get('round'):null;
+let state={workers:[],payments:[],roles:[],rounds:[]};
 
-let state = { workers: [], payments: [], settings: loadSettings() };
-let confirmCallback = null;
-let deferredInstallPrompt = null;
-let accessCode = localStorage.getItem(ACCESS_KEY) || '';
-let syncing = false;
-let currentRole = 'admin';
-
-const LANGUAGE_KEY='bl3_salary_language_v1';
-let currentLanguage=localStorage.getItem(LANGUAGE_KEY)||'fr';
-
-const I18N={
-fr:{
-home:'Accueil',payments:'Paiements',workers:'Travailleurs',tools:'Outils',logout:'Déconnexion',install:'Installer',
-title:'Paiement des salaires',subtitle:'Registre simple, rapide et relié à WhatsApp.',
-total:'Total enregistré',paid:'Payé',pending:'En attente',failed:'Échec',
-newPayment:'+ Nouveau paiement',newWorker:'+ Travailleur',recent:'Derniers paiements',recentSub:'Les opérations les plus récentes.',
-register:'Registre des paiements',registerSub:'N° · Noms · Montant · Téléphone · Observation',
-searchPay:'Rechercher nom, téléphone, observation...',allStatus:'Tous les statuts',
-workersSub:'Chaque travailleur garde un identifiant permanent.',searchWorker:'Rechercher un travailleur...',
-exportTitle:'Export & sauvegarde',exportNote:'Les données sont partagées et synchronisées. Exportez régulièrement pour vos archives.',
-exportExcel:'Exporter Excel (.xlsx)',backup:'Sauvegarde JSON',restore:'Restaurer JSON',clear:'Effacer toutes les données partagées',
-config:'Configuration',site:'Nom du site',currency:'Devise',save:'Enregistrer',cancel:'Annuler',
-worker:'Travailleur',newWorkerTitle:'Nouveau travailleur',names:'Noms *',phone:'Numéro téléphone / WhatsApp *',observation:'Observation',
-salary:'Salaire',newPaymentTitle:'Nouveau paiement',amount:'Montant *',date:'Date *',status:'Statut *',choose:'Choisir...',
-confirm:'Confirmer',accessTitle:'Accès au registre des salaires',
-accessText:'Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.',open:'Ouvrir le registre',
-sync:'Synchroniser maintenant',accountant:'Comptable',viewer:'Lecture seule',share:'Partager',accessCode:'Code d’accès',admin:'Admin',synced:'Synchronisé',
-process:'Traiter le paiement',reference:'Référence / transaction',processedBy:'Traité par',
-edit:'Modifier',delete:'Supprimer',pay:'Payer',developer:'Developed by Nelson Moraro',
-tableNo:'N°',tableNames:'Noms',tableAmount:'Montant',tablePhone:'Téléphone',tableObservation:'Observation',tableDate:'Date',tableStatus:'Statut',tableAction:'Action',
-noPayments:'Aucun paiement trouvé.',noWorkers:'Aucun travailleur enregistré.',noRecent:'Aucun paiement enregistré.',
-workerDeleted:'Travailleur supprimé',noObservation:'Sans observation',noReference:'Sans réf.',
-paymentCount:'paiement(s)',paidLower:'payé',addPayment:'+ Paiement',editWorkerTitle:'Modifier travailleur',editPaymentTitle:'Modifier paiement',
-requiredNamePhone:'Nom et téléphone obligatoires',adminRequired:'Accès administrateur requis',addWorkerFirst:'Ajoutez d’abord un travailleur',
-paymentSaved:'Paiement enregistré',paymentEdited:'Paiement modifié',workerSaved:'Travailleur ajouté',workerEdited:'Travailleur modifié',deleted:'Supprimé'
-},
+const I={
 en:{
-home:'Home',payments:'Payments',workers:'Workers',tools:'Tools',logout:'Logout',install:'Install',
-title:'Salary Payments',subtitle:'Simple, fast payroll register linked to WhatsApp.',
-total:'Total recorded',paid:'Paid',pending:'Pending',failed:'Failed',
-newPayment:'+ New payment',newWorker:'+ Worker',recent:'Recent payments',recentSub:'Most recent transactions.',
-register:'Payment register',registerSub:'No. · Names · Amount · Phone · Observation',
-searchPay:'Search name, phone, observation...',allStatus:'All statuses',
-workersSub:'Each worker keeps a permanent employee ID.',searchWorker:'Search worker...',
-exportTitle:'Export & backup',exportNote:'Data is shared and synchronized. Export regularly for your records.',
-exportExcel:'Export Excel (.xlsx)',backup:'JSON backup',restore:'Restore JSON',clear:'Delete all shared data',
-config:'Configuration',site:'Site name',currency:'Currency',save:'Save',cancel:'Cancel',
-worker:'Worker',newWorkerTitle:'New worker',names:'Names *',phone:'Phone / WhatsApp number *',observation:'Observation',
-salary:'Salary',newPaymentTitle:'New payment',amount:'Amount *',date:'Date *',status:'Status *',choose:'Choose...',
-confirm:'Confirm',accessTitle:'Salary register access',
-accessText:'Enter your access code. Your role determines what you can change.',open:'Open register',
-sync:'Sync now',accountant:'Accountant',viewer:'View only',share:'Share',accessCode:'Access code',admin:'Admin',synced:'Synced',
-process:'Process payment',reference:'Reference / transaction',processedBy:'Processed by',
-edit:'Edit',delete:'Delete',pay:'Pay',developer:'Developed by Nelson Moraro',
-tableNo:'No.',tableNames:'Names',tableAmount:'Amount',tablePhone:'Phone',tableObservation:'Observation',tableDate:'Date',tableStatus:'Status',tableAction:'Action',
-noPayments:'No payments found.',noWorkers:'No workers registered.',noRecent:'No payment recorded.',
-workerDeleted:'Deleted worker',noObservation:'No observation',noReference:'No ref.',
-paymentCount:'payment(s)',paidLower:'paid',addPayment:'+ Payment',editWorkerTitle:'Edit worker',editPaymentTitle:'Edit payment',
-requiredNamePhone:'Name and phone are required',adminRequired:'Administrator access required',addWorkerFirst:'Add a worker first',
-paymentSaved:'Payment recorded',paymentEdited:'Payment updated',workerSaved:'Worker added',workerEdited:'Worker updated',deleted:'Deleted'
+app:'Salary Payments',sub:'Shared payroll, salary rounds, payment processing and proof control.',home:'Home',rounds:'Salary rounds',payroll:'Payroll',workers:'Workers',roles:'Roles',tools:'Tools',
+share:'Share',shareSite:'Share whole site',shareRound:'Share salary round',logout:'Logout',refresh:'Refresh',back:'Back',
+accessTitle:'Salary Payment Access',accessIntro:'Enter your access code. Your access level determines what you can change.',accessCode:'ACCESS CODE',open:'Open salary system',bad:'Invalid access code.',
+admin:'Admin / Editor',accountant:'Accountant',hr:'HR',site_manager:'Site Manager',management:'Management',viewer:'Viewer',synced:'Synced',
+workerCount:'Workers',earnedTotal:'Salary earned',paidTotal:'Actually paid',pendingCount:'Pending payroll',roundCount:'Salary rounds',
+newWorker:'+ Add worker',newPayroll:'+ Add payroll',newRound:'+ New salary round',recent:'Recent payroll',noData:'No data yet.',
+name:'Name',role:'Role',phone:'Phone number',employmentDate:'Employment date (optional)',observation:'Observation',save:'Save',cancel:'Cancel',delete:'Delete',edit:'Edit',
+workerForm:'Worker details',chooseRole:'Choose role',unassigned:'Unassigned',
+roundForm:'Salary round',roundTitle:'Round title (optional)',periodStart:'Start date',periodEnd:'End date',site:'Site',roundStatus:'Round status',openStatus:'Open',submittedStatus:'Submitted',closedStatus:'Closed',
+paymentForm:'Payroll details',worker:'Worker',paymentDate:'Payroll date',daysWorked:'Number of days worked',basis:'Payroll days basis',monthlySalary:'Salary per month',salaryEarned:'Salary earned',
+cash:'Cash',mpesa:'M-Pesa',mpesaNumber:'Registered M-Pesa number',preparedBy:'Prepared by',basisHelp:'Salary earned = salary per month ÷ payroll basis × days worked. Default basis: 30 days.',splitHelp:'Cash + M-Pesa must equal salary earned.',
+status:'Status',pending:'Pending',paid:'Paid',partial:'Partial',failed:'Failed',actualPaid:'Amount actually paid',reference:'Payment reference',processedBy:'Processed by',process:'Process payment',
+proof:'Photo proof',uploadProof:'Choose photo proof',viewProof:'View proof',noProof:'No proof',photoRequired:'A photo proof is required when marking Paid or Partial.',
+excel:'Export Excel (.xlsx)',exportRound:'Export this round',exportSite:'Export whole site',requestExport:'Request Excel permission',exportRequestSent:'Excel permission request sent to Admin.',
+requests:'Admin requests',manageRoles:'Manage roles',addRole:'+ Add role',roleCode:'Role code',roleEN:'English role name',roleFR:'French role name',roleZH:'Chinese role name',roleLN:'Lingala role name',
+shareTitle:'Share access',recipient:'Recipient name',whatsapp:'WhatsApp number',language:'Language',shareAs:'Share as',send:'Open WhatsApp',requestShare:'Request Admin to share',requester:'Your name',note:'Note to Admin',
+requestSent:'Request sent to Admin.',approve:'Approve & send',approveOnly:'Approve',reject:'Reject',noRequests:'No pending requests.',
+finishRound:'Finished — send to Admin',submitter:'Your name',recipientRole:'Recipient access',submitted:'Round submitted to Admin.',
+siteManagerRule:'Site Manager can add workers and prepare payroll, but cannot mark payments paid. Sharing and Excel export require Admin approval.',
+managementRule:'Management is read-only, but can export Excel and share Management access.',
+accountingRule:'Accountant and HR can record actual payment, reference and photo proof, and can export Excel. Each can only share their own access level.',
+viewerRule:'Viewer is read-only and cannot share or export.',
+roleHint:'Roles are the Salary equivalent of Food Ration Sections. Only Admin manages the master role list.',
+scopeOnly:'This access is limited to this salary round.',wholeSite:'Whole site',currentRound:'Current round',
+cashMismatch:'Cash + M-Pesa must equal salary earned.',employment:'Employed',salaryMonth:'Salary / month',confirmDelete:'Delete this record?',saved:'Saved.',deleted:'Deleted.',roleSaved:'Role saved.',
+roundSaved:'Salary round saved.',roundDeleted:'Salary round deleted.',processingSaved:'Payment processing saved.',proofUploaded:'Photo proof uploaded.',exportApproved:'Excel export approved.',
+shareApproved:'Share approved.',requestTypeShare:'Share round',requestTypeExport:'Export round',roundRequired:'Choose a salary round first.',
+legacy:'Historical payroll',developed:'Developed by Nelson Moraro'
+},
+fr:{
+app:'Paiement des salaires',sub:'Paie partagée, périodes de salaire, traitement des paiements et contrôle des preuves.',home:'Accueil',rounds:'Périodes de salaire',payroll:'Paie',workers:'Travailleurs',roles:'Rôles',tools:'Outils',
+share:'Partager',shareSite:'Partager tout le site',shareRound:'Partager la période de salaire',logout:'Déconnexion',refresh:'Actualiser',back:'Retour',
+accessTitle:'Accès au paiement des salaires',accessIntro:'Entrez votre code d’accès. Votre niveau d’accès détermine ce que vous pouvez modifier.',accessCode:'CODE D’ACCÈS',open:'Ouvrir le système de salaire',bad:'Code d’accès invalide.',
+admin:'Admin / Éditeur',accountant:'Comptable',hr:'RH',site_manager:'Responsable du site',management:'Direction',viewer:'Lecteur',synced:'Synchronisé',
+workerCount:'Travailleurs',earnedTotal:'Salaire gagné',paidTotal:'Réellement payé',pendingCount:'Paies en attente',roundCount:'Périodes de salaire',
+newWorker:'+ Ajouter travailleur',newPayroll:'+ Ajouter paie',newRound:'+ Nouvelle période',recent:'Paies récentes',noData:'Aucune donnée.',
+name:'Nom',role:'Rôle',phone:'Numéro de téléphone',employmentDate:'Date d’embauche (facultatif)',observation:'Observation',save:'Enregistrer',cancel:'Annuler',delete:'Supprimer',edit:'Modifier',
+workerForm:'Détails du travailleur',chooseRole:'Choisir le rôle',unassigned:'Non attribué',
+roundForm:'Période de salaire',roundTitle:'Titre de la période (facultatif)',periodStart:'Date de début',periodEnd:'Date de fin',site:'Site',roundStatus:'Statut de la période',openStatus:'Ouverte',submittedStatus:'Soumise',closedStatus:'Fermée',
+paymentForm:'Détails de la paie',worker:'Travailleur',paymentDate:'Date de paie',daysWorked:'Nombre de jours travaillés',basis:'Base de jours de paie',monthlySalary:'Salaire par mois',salaryEarned:'Salaire gagné',
+cash:'Espèces',mpesa:'M-Pesa',mpesaNumber:'Numéro M-Pesa enregistré',preparedBy:'Préparé par',basisHelp:'Salaire gagné = salaire mensuel ÷ base de paie × jours travaillés. Base par défaut : 30 jours.',splitHelp:'Espèces + M-Pesa doivent être égaux au salaire gagné.',
+status:'Statut',pending:'En attente',paid:'Payé',partial:'Partiel',failed:'Échec',actualPaid:'Montant réellement payé',reference:'Référence de paiement',processedBy:'Traité par',process:'Traiter le paiement',
+proof:'Preuve photo',uploadProof:'Choisir la preuve photo',viewProof:'Voir la preuve',noProof:'Aucune preuve',photoRequired:'Une preuve photo est obligatoire pour marquer Payé ou Partiel.',
+excel:'Exporter Excel (.xlsx)',exportRound:'Exporter cette période',exportSite:'Exporter tout le site',requestExport:'Demander l’autorisation Excel',exportRequestSent:'Demande d’export Excel envoyée à l’Admin.',
+requests:'Demandes Admin',manageRoles:'Gérer les rôles',addRole:'+ Ajouter rôle',roleCode:'Code du rôle',roleEN:'Nom anglais',roleFR:'Nom français',roleZH:'Nom chinois',roleLN:'Nom lingala',
+shareTitle:'Partager l’accès',recipient:'Nom du destinataire',whatsapp:'Numéro WhatsApp',language:'Langue',shareAs:'Partager comme',send:'Ouvrir WhatsApp',requestShare:'Demander à l’Admin de partager',requester:'Votre nom',note:'Note à l’Admin',
+requestSent:'Demande envoyée à l’Admin.',approve:'Approuver et envoyer',approveOnly:'Approuver',reject:'Rejeter',noRequests:'Aucune demande en attente.',
+finishRound:'Terminé — envoyer à l’Admin',submitter:'Votre nom',recipientRole:'Accès du destinataire',submitted:'Période soumise à l’Admin.',
+siteManagerRule:'Le Responsable du site peut ajouter des travailleurs et préparer la paie, mais ne peut pas marquer les paiements Payés. Le partage et l’export Excel nécessitent l’approbation Admin.',
+managementRule:'La Direction est en lecture seule, mais peut exporter Excel et partager uniquement l’accès Direction.',
+accountingRule:'Comptable et RH peuvent enregistrer le paiement réel, la référence et la preuve photo, et exporter Excel. Chacun ne peut partager que son propre niveau d’accès.',
+viewerRule:'Le Lecteur est en lecture seule et ne peut ni partager ni exporter.',
+roleHint:'Les Rôles sont l’équivalent des Sections de la Ration Alimentaire. Seul l’Admin gère la liste maîtresse.',
+scopeOnly:'Cet accès est limité à cette période de salaire.',wholeSite:'Tout le site',currentRound:'Période actuelle',
+cashMismatch:'Espèces + M-Pesa doivent être égaux au salaire gagné.',employment:'Embauché',salaryMonth:'Salaire / mois',confirmDelete:'Supprimer cet enregistrement ?',saved:'Enregistré.',deleted:'Supprimé.',roleSaved:'Rôle enregistré.',
+roundSaved:'Période enregistrée.',roundDeleted:'Période supprimée.',processingSaved:'Traitement du paiement enregistré.',proofUploaded:'Preuve photo ajoutée.',exportApproved:'Export Excel approuvé.',
+shareApproved:'Partage approuvé.',requestTypeShare:'Partager période',requestTypeExport:'Exporter période',roundRequired:'Choisissez d’abord une période de salaire.',
+legacy:'Paie historique',developed:'Developed by Nelson Moraro'
 },
 zh:{
-home:'首页',payments:'付款',workers:'工人',tools:'工具',logout:'退出',install:'安装',
-title:'工资支付',subtitle:'简单、快速，并可连接 WhatsApp 的工资登记系统。',
-total:'已登记总额',paid:'已支付',pending:'待处理',failed:'失败',
-newPayment:'+ 新付款',newWorker:'+ 新工人',recent:'最近付款',recentSub:'最近的付款记录。',
-register:'付款登记',registerSub:'编号 · 姓名 · 金额 · 电话 · 备注',
-searchPay:'搜索姓名、电话、备注...',allStatus:'全部状态',
-workersSub:'每位工人都有永久员工编号。',searchWorker:'搜索工人...',
-exportTitle:'导出与备份',exportNote:'数据为共享同步数据，请定期导出存档。',
-exportExcel:'导出 Excel (.xlsx)',backup:'JSON 备份',restore:'恢复 JSON',clear:'删除全部共享数据',
-config:'设置',site:'工地名称',currency:'货币',save:'保存',cancel:'取消',
-worker:'工人',newWorkerTitle:'新增工人',names:'姓名 *',phone:'电话 / WhatsApp *',observation:'备注',
-salary:'工资',newPaymentTitle:'新增付款',amount:'金额 *',date:'日期 *',status:'状态 *',choose:'选择...',
-confirm:'确认',accessTitle:'工资登记系统登录',
-accessText:'请输入访问代码。您的角色决定可修改的内容。',open:'进入系统',
-sync:'立即同步',accountant:'会计',viewer:'只读',share:'分享',accessCode:'访问代码',admin:'管理员',synced:'已同步',
-process:'处理付款',reference:'付款参考号 / 交易号',processedBy:'处理人',
-edit:'编辑',delete:'删除',pay:'付款',developer:'Developed by Nelson Moraro',
-tableNo:'编号',tableNames:'姓名',tableAmount:'金额',tablePhone:'电话',tableObservation:'备注',tableDate:'日期',tableStatus:'状态',tableAction:'操作',
-noPayments:'没有找到付款记录。',noWorkers:'尚未登记工人。',noRecent:'暂无付款记录。',
-workerDeleted:'已删除工人',noObservation:'无备注',noReference:'无参考号',
-paymentCount:'笔付款',paidLower:'已支付',addPayment:'+ 付款',editWorkerTitle:'编辑工人',editPaymentTitle:'编辑付款',
-requiredNamePhone:'姓名和电话为必填项',adminRequired:'需要管理员权限',addWorkerFirst:'请先添加工人',
-paymentSaved:'付款已登记',paymentEdited:'付款已更新',workerSaved:'工人已添加',workerEdited:'工人已更新',deleted:'已删除'
+app:'工资支付',sub:'共享工资、工资周期、付款处理和凭证管理。',home:'首页',rounds:'工资周期',payroll:'工资单',workers:'工人',roles:'岗位',tools:'工具',
+share:'分享',shareSite:'分享整个站点',shareRound:'分享本工资周期',logout:'退出',refresh:'刷新',back:'返回',
+accessTitle:'工资支付系统访问',accessIntro:'请输入访问代码。访问级别决定您可以修改的内容。',accessCode:'访问代码',open:'打开工资系统',bad:'访问代码无效。',
+admin:'管理员 / 编辑',accountant:'会计',hr:'人力资源',site_manager:'现场经理',management:'管理层',viewer:'只读',synced:'已同步',
+workerCount:'工人数',earnedTotal:'应得工资',paidTotal:'实际已付',pendingCount:'待处理工资',roundCount:'工资周期',
+newWorker:'+ 添加工人',newPayroll:'+ 添加工资单',newRound:'+ 新工资周期',recent:'最近工资单',noData:'暂无数据。',
+name:'姓名',role:'岗位',phone:'电话号码',employmentDate:'入职日期（可选）',observation:'备注',save:'保存',cancel:'取消',delete:'删除',edit:'编辑',
+workerForm:'工人资料',chooseRole:'选择岗位',unassigned:'未分配',
+roundForm:'工资周期',roundTitle:'周期标题（可选）',periodStart:'开始日期',periodEnd:'结束日期',site:'站点',roundStatus:'周期状态',openStatus:'开放',submittedStatus:'已提交',closedStatus:'已关闭',
+paymentForm:'工资单资料',worker:'工人',paymentDate:'工资日期',daysWorked:'工作天数',basis:'工资计算天数基数',monthlySalary:'月薪',salaryEarned:'应得工资',
+cash:'现金',mpesa:'M-Pesa',mpesaNumber:'登记的 M-Pesa 号码',preparedBy:'制表人',basisHelp:'应得工资 = 月薪 ÷ 工资基数 × 工作天数。默认基数：30 天。',splitHelp:'现金 + M-Pesa 必须等于应得工资。',
+status:'状态',pending:'待处理',paid:'已支付',partial:'部分支付',failed:'失败',actualPaid:'实际支付金额',reference:'付款参考号',processedBy:'处理人',process:'处理付款',
+proof:'照片凭证',uploadProof:'选择照片凭证',viewProof:'查看凭证',noProof:'无凭证',photoRequired:'标记为已支付或部分支付时必须上传照片凭证。',
+excel:'导出 Excel (.xlsx)',exportRound:'导出本周期',exportSite:'导出整个站点',requestExport:'申请 Excel 权限',exportRequestSent:'Excel 导出申请已发送给管理员。',
+requests:'管理员申请',manageRoles:'管理岗位',addRole:'+ 添加岗位',roleCode:'岗位代码',roleEN:'英文岗位名',roleFR:'法文岗位名',roleZH:'中文岗位名',roleLN:'Lingala 岗位名',
+shareTitle:'分享访问权限',recipient:'收件人姓名',whatsapp:'WhatsApp 号码',language:'语言',shareAs:'分享为',send:'打开 WhatsApp',requestShare:'请求管理员分享',requester:'您的姓名',note:'给管理员的备注',
+requestSent:'申请已发送给管理员。',approve:'批准并发送',approveOnly:'批准',reject:'拒绝',noRequests:'没有待处理申请。',
+finishRound:'完成 — 提交管理员',submitter:'您的姓名',recipientRole:'收件人权限',submitted:'本周期已提交管理员。',
+siteManagerRule:'现场经理可以添加工人和准备工资单，但不能标记已支付。分享和 Excel 导出必须经过管理员批准。',
+managementRule:'管理层为只读，但可以导出 Excel，并且只能分享管理层访问权限。',
+accountingRule:'会计和人力资源可以记录实际付款、参考号和照片凭证，并可导出 Excel。每个角色只能分享自己的访问权限。',
+viewerRule:'只读用户只能查看，不能分享或导出。',
+roleHint:'岗位相当于伙食系统中的 Sections。只有管理员可以管理岗位主列表。',
+scopeOnly:'此访问仅限于本工资周期。',wholeSite:'整个站点',currentRound:'当前周期',
+cashMismatch:'现金 + M-Pesa 必须等于应得工资。',employment:'入职',salaryMonth:'月薪',confirmDelete:'删除此记录？',saved:'已保存。',deleted:'已删除。',roleSaved:'岗位已保存。',
+roundSaved:'工资周期已保存。',roundDeleted:'工资周期已删除。',processingSaved:'付款处理已保存。',proofUploaded:'照片凭证已上传。',exportApproved:'Excel 导出已批准。',
+shareApproved:'分享已批准。',requestTypeShare:'分享周期',requestTypeExport:'导出周期',roundRequired:'请先选择工资周期。',
+legacy:'历史工资',developed:'Developed by Nelson Moraro'
 },
 ln:{
-home:'Ebandeli',payments:'Bafutami',workers:'Basali',tools:'Bisaleli',logout:'Bima',install:'Tya app',
-title:'Kofuta salaire',subtitle:'Registre ya salaire ya pete, ya mbangu mpe ekangani na WhatsApp.',
-total:'Nyonso ekomami',paid:'Efutami',pending:'Ezali kozela',failed:'Elongi te',
-newPayment:'+ Kofuta sika',newWorker:'+ Mosali',recent:'Bafutami ya sika',recentSub:'Makambo ya suka oyo esalemaki.',
-register:'Registre ya bafutami',registerSub:'N° · Bakombo · Mbongo · Téléphone · Observation',
-searchPay:'Luka kombo, téléphone, observation...',allStatus:'Statut nyonso',
-workersSub:'Mosali nyonso azali na numéro na ye ya libela.',searchWorker:'Luka mosali...',
-exportTitle:'Export & sauvegarde',exportNote:'Ba données ezali partagé mpe ezali ko synchroniser. Sala export mbala na mbala.',
-exportExcel:'Exporter Excel (.xlsx)',backup:'Sauvegarde JSON',restore:'Restaurer JSON',clear:'Longola ba données nyonso ya partagé',
-config:'Configuration',site:'Kombo ya site',currency:'Devise',save:'Bomba',cancel:'Tika',
-worker:'Mosali',newWorkerTitle:'Mosali ya sika',names:'Bakombo *',phone:'Numéro téléphone / WhatsApp *',observation:'Observation',
-salary:'Salaire',newPaymentTitle:'Kofuta sika',amount:'Montant *',date:'Mokolo *',status:'Statut *',choose:'Pona...',
-confirm:'Ndima',accessTitle:'Kokota na registre ya salaire',
-accessText:'Koma code ya accès. Role na yo nde ekopesa yo makoki ya kobongola makambo.',open:'Kota na registre',
-sync:'Synchroniser sikoyo',accountant:'Comptable',viewer:'Lecture seule',share:'Partager',accessCode:'Code d’accès',admin:'Admin',synced:'Synchronisé',
-process:'Sala paiement',reference:'Référence / transaction',processedBy:'Esalemi na',
-edit:'Bongisa',delete:'Longola',pay:'Futa',developer:'Developed by Nelson Moraro'
+app:'Kofuta salaire',sub:'Système partagé ya salaire, ba période, paiement mpe preuve.',home:'Ebandeli',rounds:'Ba période ya salaire',payroll:'Salaire',workers:'Basali',roles:'Ba rôle',tools:'Bisaleli',
+share:'Kabola',shareSite:'Kabola site mobimba',shareRound:'Kabola période ya salaire',logout:'Bima',refresh:'Actualiser',back:'Zonga',
+accessTitle:'Accès ya kofuta salaire',accessIntro:'Koma code ya accès. Niveau na yo nde ekopesa yo makoki ya kobongola makambo.',accessCode:'CODE YA ACCÈS',open:'Fungola système ya salaire',bad:'Code ya accès ezali malamu te.',
+admin:'Admin / Éditeur',accountant:'Comptable',hr:'RH',site_manager:'Responsable ya site',management:'Management',viewer:'Kotala kaka',synced:'Synchronisé',
+workerCount:'Basali',earnedTotal:'Salaire ezwami',paidTotal:'Efutami solo',pendingCount:'Salaire ezali kozela',roundCount:'Ba période ya salaire',
+newWorker:'+ Bakisa mosali',newPayroll:'+ Bakisa salaire',newRound:'+ Période ya sika',recent:'Salaire ya sika',noData:'Donnée ezali te.',
+name:'Kombo',role:'Rôle',phone:'Numéro téléphone',employmentDate:'Mokolo ya kozwa mosala (facultatif)',observation:'Observation',save:'Bomba',cancel:'Tika',delete:'Longola',edit:'Bongisa',
+workerForm:'Ba détails ya mosali',chooseRole:'Pona rôle',unassigned:'Rôle epesami te',
+roundForm:'Période ya salaire',roundTitle:'Titre ya période (facultatif)',periodStart:'Mokolo ya ebandeli',periodEnd:'Mokolo ya suka',site:'Site',roundStatus:'Statut ya période',openStatus:'Efungwami',submittedStatus:'Etindami',closedStatus:'Ekangami',
+paymentForm:'Ba détails ya salaire',worker:'Mosali',paymentDate:'Mokolo ya salaire',daysWorked:'Mikolo asali',basis:'Base ya mikolo ya salaire',monthlySalary:'Salaire na sanza',salaryEarned:'Salaire azwi',
+cash:'Cash',mpesa:'M-Pesa',mpesaNumber:'Numéro M-Pesa enregistré',preparedBy:'Esalemi na',basisHelp:'Salaire azwi = salaire ya sanza ÷ base ya mikolo × mikolo asali. Base ya défaut: mikolo 30.',splitHelp:'Cash + M-Pesa esengeli ekokana na salaire azwi.',
+status:'Statut',pending:'Ezali kozela',paid:'Efutami',partial:'Efutami ndambo',failed:'Elongi te',actualPaid:'Montant efutami solo',reference:'Référence ya paiement',processedBy:'Esalemi na',process:'Sala paiement',
+proof:'Foto ya preuve',uploadProof:'Pona foto ya preuve',viewProof:'Tala preuve',noProof:'Preuve ezali te',photoRequired:'Foto ya preuve esengeli soki paiement ezali Efutami to Efutami ndambo.',
+excel:'Exporter Excel (.xlsx)',exportRound:'Exporter période oyo',exportSite:'Exporter site mobimba',requestExport:'Senga ndingisa ya Excel',exportRequestSent:'Demande ya Excel etindami na Admin.',
+requests:'Ba demande ya Admin',manageRoles:'Gérer ba rôle',addRole:'+ Bakisa rôle',roleCode:'Code ya rôle',roleEN:'Kombo ya rôle na English',roleFR:'Kombo ya rôle na Français',roleZH:'Kombo ya rôle na Chinois',roleLN:'Kombo ya rôle na Lingala',
+shareTitle:'Kabola accès',recipient:'Kombo ya moto akozwa',whatsapp:'Numéro WhatsApp',language:'Langue',shareAs:'Kabola lokola',send:'Fungola WhatsApp',requestShare:'Senga Admin akabola',requester:'Kombo na yo',note:'Note mpo na Admin',
+requestSent:'Demande etindami na Admin.',approve:'Ndima mpe tinda',approveOnly:'Ndima',reject:'Boyisa',noRequests:'Demande oyo ezali kozela ezali te.',
+finishRound:'Esili — tinda na Admin',submitter:'Kombo na yo',recipientRole:'Accès ya moto akozwa',submitted:'Période etindami na Admin.',
+siteManagerRule:'Responsable ya site akoki kobakisa basali mpe kobongisa salaire, kasi akoki te kotya paiement Efutami. Partage mpe export Excel esengeli ndingisa ya Admin.',
+managementRule:'Management ezali kotala kaka, kasi ekoki ko exporter Excel mpe kokabola accès ya Management kaka.',
+accountingRule:'Comptable mpe RH bakoki kokoma paiement ya solo, référence mpe foto ya preuve, mpe ko exporter Excel. Moko na moko akoki kokabola accès na ye kaka.',
+viewerRule:'Moto ya kotala kaka akoki te kokabola to ko exporter.',
+roleHint:'Ba rôle ezali lokola Sections na système ya Ration. Admin kaka nde azali gérer liste ya ba rôle.',
+scopeOnly:'Accès oyo ezali kaka mpo na période oyo ya salaire.',wholeSite:'Site mobimba',currentRound:'Période ya sikoyo',
+cashMismatch:'Cash + M-Pesa esengeli ekokana na salaire azwi.',employment:'Azwaki mosala',salaryMonth:'Salaire / sanza',confirmDelete:'Longola enregistrement oyo?',saved:'Ebombami.',deleted:'Elongolami.',roleSaved:'Rôle ebombami.',
+roundSaved:'Période ebombami.',roundDeleted:'Période elongolami.',processingSaved:'Paiement ebombami.',proofUploaded:'Foto ya preuve ebakisami.',exportApproved:'Export Excel endimami.',
+shareApproved:'Partage endimami.',requestTypeShare:'Kabola période',requestTypeExport:'Exporter période',roundRequired:'Pona période ya salaire liboso.',
+legacy:'Salaire ya kala',developed:'Developed by Nelson Moraro'
 }
 };
-function t(k){return I18N[currentLanguage]?.[k]||I18N.fr[k]||k;}
-function setTxt(sel,key){const el=document.querySelector(sel);if(el)el.textContent=t(key);}
-function setPh(sel,key){const el=document.querySelector(sel);if(el)el.placeholder=t(key);}
-function translateStaticUI(){
-  document.documentElement.lang=currentLanguage==='zh'?'zh-CN':currentLanguage;
-  setTxt('.tab[data-view="dashboard"]','home');setTxt('.tab[data-view="payments"]','payments');
-  setTxt('.tab[data-view="workers"]','workers');setTxt('.tab[data-view="settings"]','tools');
-  setTxt('#shareTopBtn','share');setTxt('#logoutTopBtn','logout');setTxt('#installBtn','install');setTxt('.topbar h1','title');setTxt('.topbar p','subtitle');
-  const st=document.querySelectorAll('.stat-card span');if(st[0])st[0].textContent=t('workers');if(st[1])st[1].textContent=t('total');if(st[2])st[2].textContent=t('paid');if(st[3])st[3].textContent=t('pending');
-  setTxt('#quickPaymentBtn','newPayment');setTxt('#quickWorkerBtn','newWorker');
-  const dh=document.querySelector('#dashboard .card h2');if(dh)dh.textContent=t('recent');
-  const dp=document.querySelector('#dashboard .card p');if(dp)dp.textContent=t('recentSub');
-  const ph=document.querySelector('#payments .card h2');if(ph)ph.textContent=t('register');
-  const pp=document.querySelector('#payments .card-head p');if(pp)pp.textContent=t('registerSub');
-  setTxt('#newPaymentBtn','addPayment');
-  setPh('#paymentSearch','searchPay');const sf=$('statusFilter');if(sf){sf.options[0].text=t('allStatus');sf.options[1].text=t('paid');sf.options[2].text=t('pending');}
-  const th=document.querySelectorAll('#payments thead th');
-  const thKeys=['tableNo','tableNames','tableAmount','tablePhone','tableObservation','tableDate','tableStatus','tableAction'];
-  th.forEach((el,i)=>{if(thKeys[i])el.textContent=t(thKeys[i]);});
-  setTxt('#paymentsEmpty','noPayments');
-  const wh=document.querySelector('#workers .card h2');if(wh)wh.textContent=t('workers');const wp=document.querySelector('#workers .card-head p');if(wp)wp.textContent=t('workersSub');
-  setTxt('#newWorkerBtn','newWorker');setPh('#workerSearch','searchWorker');setTxt('#workersEmpty','noWorkers');
-  const cards=document.querySelectorAll('#settings .card');if(cards[0]){cards[0].querySelector('h2').textContent=t('exportTitle');cards[0].querySelector('p').textContent=t('exportNote');}
-  setTxt('#exportCsvBtn','exportExcel');setTxt('#backupBtn','backup');setTxt('#clearBtn','clear');
-  const restore=document.querySelector('label.file-btn');if(restore&&restore.firstChild)restore.firstChild.nodeValue=t('restore')+' ';
-  if(cards[1])cards[1].querySelector('h2').textContent=t('config');setTxt('#saveSettingsBtn','save');
-  const cfl=cards[1]?.querySelectorAll('label');if(cfl?.[0])cfl[0].childNodes[0].nodeValue=t('site')+'\n              ';if(cfl?.[1])cfl[1].childNodes[0].nodeValue=t('currency')+'\n              ';
-  setTxt('#workerDialog .eyebrow','worker');setTxt('#workerDialogTitle','newWorkerTitle');setTxt('#saveWorkerBtn','save');
-  const wl=$('workerDialog')?.querySelectorAll('label');if(wl?.[0])wl[0].childNodes[0].nodeValue=t('names')+'\n          ';if(wl?.[1])wl[1].childNodes[0].nodeValue=t('phone')+'\n          ';if(wl?.[2])wl[2].childNodes[0].nodeValue=t('observation')+'\n          ';
-  const wc=$('workerDialog')?.querySelector('.modal-actions [data-close-dialog]');if(wc)wc.textContent=t('cancel');
-  setTxt('#paymentDialog .eyebrow','salary');setTxt('#paymentDialogTitle','newPaymentTitle');setTxt('#savePaymentBtn','save');
-  const pl=$('paymentDialog')?.querySelectorAll('label');if(pl?.[0])pl[0].childNodes[0].nodeValue=t('worker')+' *\n          ';if(pl?.[1])pl[1].childNodes[0].nodeValue=t('amount')+'\n          ';if(pl?.[2])pl[2].childNodes[0].nodeValue=t('date')+'\n          ';if(pl?.[3])pl[3].childNodes[0].nodeValue=t('status')+'\n          ';if(pl?.[4])pl[4].childNodes[0].nodeValue=t('observation')+'\n          ';
-  const pc=$('paymentDialog')?.querySelector('.modal-actions [data-close-dialog]');if(pc)pc.textContent=t('cancel');
-  setTxt('#confirmTitle','confirm');const cc=$('confirmDialog')?.querySelector('.modal-actions [data-close-dialog]');if(cc)cc.textContent=t('cancel');
-  setTxt('#developerCredit','developer');
-  if($('accessOverlay')){$('accessOverlay').querySelector('h2').textContent=t('accessTitle');$('accessOverlay').querySelector('p').textContent=t('accessText');setPh('#accessCodeInput','accessCode');setTxt('#accessLoginBtn','open');}
-  if($('syncNowBtn'))setTxt('#syncNowBtn','sync');if($('logoutBtn'))setTxt('#logoutBtn','logout');
-  updateLanguageButtons();
-  if($('processDialog')){$('processDialog').querySelector('h2').textContent=t('process');const ls=$('processDialog').querySelectorAll('label');if(ls[1])ls[1].childNodes[0].nodeValue=t('reference');if(ls[2])ls[2].childNodes[0].nodeValue=t('processedBy');const cb=$('processDialog').querySelector('.modal-actions [data-close-dialog]');if(cb)cb.textContent=t('cancel');setTxt('#processSaveBtn','save');}
+const t=k=>I[currentLang]?.[k]||I.en[k]||k;
+const money=n=>`${new Intl.NumberFormat(currentLang==='en'?'en-US':'fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)} FC`;
+function toast(m){const e=$('toast');if(!e)return;e.textContent=m;e.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove('show'),2400)}
+function scopedUrl(roundId=null){return roundId?`${APP_URL}?scope=round&round=${encodeURIComponent(roundId)}`:APP_URL}
+async function api(action,payload={}){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessCode,action,scopeRoundId,...payload})});let d={};try{d=await r.json()}catch{}if(r.status===401){logout(false);throw new Error(t('bad'))}if(!r.ok)throw new Error(d.error||`Server error ${r.status}`);return d}
+function roleLabel(r=currentRole){return t(r)||r}
+function roleName(id){const r=state.roles.find(x=>x.id===id);return r?(r[`name_${currentLang}`]||r.name_en||r.code):t('unassigned')}
+function workerBy(id){return state.workers.find(w=>w.id===id)}
+function roundBy(id){return state.rounds.find(r=>r.id===id)}
+function paymentsForRound(id){return state.payments.filter(p=>p.round_id===id)}
+function roundNo(id){const asc=[...state.rounds].sort((a,b)=>String(a.period_start).localeCompare(String(b.period_start)));const n=asc.findIndex(x=>x.id===id);return n>=0?n+1:1}
+function statusLabel(s){return t(s==='open'?'openStatus':s==='submitted'?'submittedStatus':s==='closed'?'closedStatus':s)||s}
+function statusClass(s){return s==='open'?'status-open':s==='submitted'?'status-submitted':'status-closed'}
+function langButtons(access=false){return `<div class="${access?'lang-grid':'header-langs'}">${[['fr','Français'],['en','English'],['zh','中文'],['ln','Lingala']].map(([c,n])=>`<button class="btn ${access?'':'ghost'} ${currentLang===c?'active':''}" data-lang="${c}">${n}</button>`).join('')}</div>`}
+function bindLang(){document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{currentLang=b.dataset.lang;localStorage.setItem(LANG_KEY,currentLang);render()})}
+function canPrepare(){return ['admin','site_manager'].includes(currentRole)}
+function canProcess(){return ['admin','accountant','hr'].includes(currentRole)}
+function canProof(){return ['admin','accountant','hr'].includes(currentRole)}
+function canExportFree(){return ['admin','accountant','hr','management'].includes(currentRole)}
+function canShareOwn(){return ['accountant','hr','management'].includes(currentRole)}
+function canShareAnything(){return currentRole==='admin'||canShareOwn()}
+function render(){document.documentElement.lang=currentLang==='zh'?'zh-CN':currentLang;if(!accessCode)return renderAccess();if(scopeRoundId)return renderScoped();renderSite()}
+function renderAccess(){$('appRoot').innerHTML=`<div class="access-wrap"><div class="access-card"><div class="eyebrow">BOLEBOLE 3</div><h1>${t('accessTitle')}</h1><p>${t('accessIntro')}</p>${scopeRoundId?`<div class="scope-banner">${t('scopeOnly')}</div>`:''}${langButtons(true)}<label style="margin-top:16px">${t('accessCode')}<input id="loginCode" type="password" autocomplete="current-password"></label><button class="btn primary" id="loginBtn">${t('open')}</button><div id="loginErr" style="color:#b42318;margin-top:10px"></div><div class="access-credit">${t('developed')}</div></div></div>`;bindLang();$('loginBtn').onclick=login;$('loginCode').onkeydown=e=>{if(e.key==='Enter')login()}}
+async function login(){const code=$('loginCode').value.trim().toUpperCase();if(!code)return;try{$('loginBtn').disabled=true;accessCode=code;const d=await api('ping');currentRole=d.role;localStorage.setItem(ACCESS_KEY,accessCode);await sync(false)}catch(e){accessCode='';localStorage.removeItem(ACCESS_KEY);$('loginErr').textContent=e.message;$('loginBtn').disabled=false}}
+function logout(show=true){accessCode='';currentRole='';localStorage.removeItem(ACCESS_KEY);state={workers:[],payments:[],roles:[],rounds:[]};view='home';activeRoundId=null;render();if(show)toast(t('logout'))}
+async function sync(show=true){try{const d=await api('list');state.workers=d.workers||[];state.payments=d.payments||[];state.roles=d.roles||[];state.rounds=d.rounds||[];currentRole=d.role;if(scopeRoundId)activeRoundId=scopeRoundId;render();if(show)toast(`${roleLabel()} · ${t('synced')}`)}catch(e){toast(e.message)}}
+function header(scope=false){const share=scope?(currentRole==='admin'||canShareOwn()?`<button class="btn ghost" id="shareRoundTop">${t('shareRound')}</button>`:currentRole==='site_manager'?`<button class="btn ghost" id="requestShareTop">${t('requestShare')}</button>`:''):(canShareAnything()?`<button class="btn ghost" id="shareSiteTop">${t('shareSite')}</button>`:'');return `<header class="topbar"><div><div class="eyebrow">BOLEBOLE 3</div><h1>${t('app')}</h1><p>${scope?t('scopeOnly'):t('sub')}</p></div><div class="header-controls">${langButtons(false)}${share}<button class="btn ghost" id="logoutBtn">${t('logout')}</button></div></header>`}
+function bindHeader(scope=false){bindLang();$('logoutBtn').onclick=()=>logout(true);if($('shareSiteTop'))$('shareSiteTop').onclick=()=>shareDialog(null);if($('shareRoundTop'))$('shareRoundTop').onclick=()=>shareDialog(activeRoundId);if($('requestShareTop'))$('requestShareTop').onclick=()=>siteManagerRequestShare(activeRoundId)}
+function navBtn(v,label){return `<button class="tab ${view===v?'active':''}" data-view="${v}">${label}</button>`}
+function renderSite(){$('appRoot').innerHTML=`<div class="app-shell">${header(false)}<nav class="tabs nav-scroll">${navBtn('home',t('home'))}${navBtn('rounds',t('rounds'))}${navBtn('payroll',t('payroll'))}${navBtn('workers',t('workers'))}${navBtn('roles',t('roles'))}${navBtn('tools',t('tools'))}</nav><main id="mainView"></main><div class="access-credit">${t('developed')}</div></div><div class="role-pill">☁ ${roleLabel()} · ${t('synced')}</div>`;bindHeader(false);document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;activeRoundId=null;renderSite()});if(view==='home')renderHome();else if(view==='rounds')renderRounds();else if(view==='payroll')renderPayrollAll();else if(view==='workers')renderWorkers();else if(view==='roles')renderRoles();else renderTools()}
+function renderScoped(){const r=roundBy(scopeRoundId);$('appRoot').innerHTML=`<div class="app-shell">${header(true)}<main id="mainView"></main><div class="access-credit">${t('developed')}</div></div><div class="role-pill">☁ ${roleLabel()} · ${t('synced')}</div>`;bindHeader(true);if(!r){$('mainView').innerHTML=`<section class="card"><div class="empty">${t('noData')}</div></section>`;return}activeRoundId=r.id;renderRoundDetail(r,true)}
+function currentRound(){const d=today();return state.rounds.find(r=>r.period_start<=d&&r.period_end>=d)||state.rounds[0]||null}
+function renderHome(){const earned=state.payments.reduce((s,p)=>s+Number(p.earned_salary||p.amount||0),0),actual=state.payments.reduce((s,p)=>s+Number(p.actual_paid_amount||0),0),pending=state.payments.filter(p=>p.status==='pending').length,cur=currentRound();
+$('mainView').innerHTML=`<div class="stats-grid"><article class="stat-card"><span>${t('workerCount')}</span><strong>${state.workers.length}</strong></article><article class="stat-card"><span>${t('roundCount')}</span><strong>${state.rounds.length}</strong></article><article class="stat-card"><span>${t('earnedTotal')}</span><strong>${money(earned)}</strong></article><article class="stat-card"><span>${t('paidTotal')}</span><strong>${money(actual)}</strong></article></div><div class="action-row">${currentRole==='admin'?`<button class="btn primary" id="newRoundHome">${t('newRound')}</button>`:''}${canPrepare()?`<button class="btn" id="newWorkerHome">${t('newWorker')}</button>`:''}<button class="btn" id="refreshHome">↻ ${t('refresh')}</button></div>${cur?`<section class="card"><h2>${t('currentRound')}</h2>${roundCard(cur,true)}</section>`:''}<section class="card"><h2>${t('recent')}</h2><div class="list">${state.payments.slice(0,5).map(p=>{const w=workerBy(p.worker_id),r=roundBy(p.round_id);return `<div class="list-item"><div><strong>${esc(w?.name||'—')}</strong><small>${r?`${t('rounds')} ${roundNo(r.id)} · `:''}${fmtDate(p.payment_date)}</small></div><div><strong>${money(p.earned_salary||p.amount)}</strong><span class="badge ${p.status==='paid'?'paid':'pending'}">${statusLabel(p.status)}</span></div></div>`}).join('')||`<div class="empty">${t('noData')}</div>`}</div></section>`;
+if($('newRoundHome'))$('newRoundHome').onclick=()=>openRoundForm();if($('newWorkerHome'))$('newWorkerHome').onclick=()=>openWorker();$('refreshHome').onclick=()=>sync(true);bindRoundCards()}
+function roundCard(r,current=false){const ps=paymentsForRound(r.id),earned=ps.reduce((s,p)=>s+Number(p.earned_salary||p.amount||0),0),actual=ps.reduce((s,p)=>s+Number(p.actual_paid_amount||0),0);return `<article class="round-card ${current?'current':''}" data-open-round="${r.id}"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="round-title">${esc(r.title||`${t('rounds')} ${roundNo(r.id)}`)}</div><div class="round-sub">${esc(r.site_name||'BOLEBOLE 3')}<br>${fmtDate(r.period_start)} → ${fmtDate(r.period_end)}</div></div><span class="${statusClass(r.status)}">${statusLabel(r.status)}</span></div><div class="pc-grid" style="margin-top:12px"><div class="pc-item"><span>${t('earnedTotal')}</span><strong>${money(earned)}</strong></div><div class="pc-item"><span>${t('paidTotal')}</span><strong>${money(actual)}</strong></div></div></article>`}
+function bindRoundCards(){document.querySelectorAll('[data-open-round]').forEach(c=>c.onclick=()=>{activeRoundId=c.dataset.openRound;view='rounds';renderSite();renderRoundDetail(roundBy(activeRoundId),false)})}
+function renderRounds(){if(activeRoundId){const r=roundBy(activeRoundId);if(r)return renderRoundDetail(r,false)}$('mainView').innerHTML=`<section class="card"><div class="card-head stack-mobile"><div><h2>${t('rounds')}</h2><p>${t(currentRole==='site_manager'?'siteManagerRule':currentRole==='management'?'managementRule':['accountant','hr'].includes(currentRole)?'accountingRule':currentRole==='viewer'?'viewerRule':'roleHint')}</p></div>${currentRole==='admin'?`<button class="btn primary" id="newRound">${t('newRound')}</button>`:''}</div><div class="round-grid">${state.rounds.map(r=>roundCard(r,currentRound()?.id===r.id)).join('')||`<div class="empty">${t('noData')}</div>`}</div></section>`;if($('newRound'))$('newRound').onclick=()=>openRoundForm();bindRoundCards()}
+function renderRoundDetail(r,scoped=false){const ps=paymentsForRound(r.id),earned=ps.reduce((s,p)=>s+Number(p.earned_salary||p.amount||0),0),actual=ps.reduce((s,p)=>s+Number(p.actual_paid_amount||0),0),pending=ps.filter(p=>p.status==='pending').length;
+$('mainView').innerHTML=`${scoped?`<div class="scope-banner">${t('scopeOnly')}</div>`:''}<section class="card"><div class="round-head"><div>${!scoped?`<button class="btn" id="roundBack">← ${t('back')}</button>`:''}<h2 style="margin-top:${scoped?'0':'12px'}">${esc(r.title||`${t('rounds')} ${roundNo(r.id)}`)}</h2><div class="muted">${esc(r.site_name||'BOLEBOLE 3')} · ${fmtDate(r.period_start)} → ${fmtDate(r.period_end)}</div></div><div><span class="${statusClass(r.status)}">${statusLabel(r.status)}</span></div></div><div class="stats-grid"><article class="stat-card"><span>${t('workerCount')}</span><strong>${new Set(ps.map(p=>p.worker_id)).size}</strong></article><article class="stat-card"><span>${t('earnedTotal')}</span><strong>${money(earned)}</strong></article><article class="stat-card"><span>${t('paidTotal')}</span><strong>${money(actual)}</strong></article><article class="stat-card"><span>${t('pendingCount')}</span><strong>${pending}</strong></article></div><div class="round-toolbar">${canPrepare()&&r.status!=='closed'?`<button class="btn" id="roundWorker">${t('newWorker')}</button><button class="btn primary" id="roundPayroll">${t('newPayroll')}</button>`:''}${currentRole==='admin'?`<button class="btn" id="editRound">${t('edit')}</button>`:''}${currentRole==='admin'||canShareOwn()?`<button class="btn" id="roundShare">${t('shareRound')}</button>`:''}${currentRole==='site_manager'?`<button class="btn" id="roundFinish">${t('finishRound')}</button><button class="btn" id="roundExport">${t('exportRound')}</button>`:canExportFree()?`<button class="btn" id="roundExport">${t('exportRound')}</button>`:''}</div><div id="roundPayments">${ps.length?ps.map(paymentCard).join(''):`<div class="empty">${t('noData')}</div>`}</div></section>`;
+if(!scoped&&$('roundBack'))$('roundBack').onclick=()=>{activeRoundId=null;renderRounds()};if($('roundWorker'))$('roundWorker').onclick=()=>openWorker();if($('roundPayroll'))$('roundPayroll').onclick=()=>openPayroll(null,r.id);if($('editRound'))$('editRound').onclick=()=>openRoundForm(r.id);if($('roundShare'))$('roundShare').onclick=()=>shareDialog(r.id);if($('roundFinish'))$('roundFinish').onclick=()=>finishRoundRequest(r.id);if($('roundExport'))$('roundExport').onclick=()=>tryExportRound(r.id);bindPaymentActions()}
+function paymentCard(p){const w=workerBy(p.worker_id);return `<article class="payroll-card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><strong style="font-size:1.05rem">${esc(w?.name||'—')}</strong><div class="muted">${roleName(w?.role_id)} · ${fmtDate(p.payment_date)}</div></div><span class="badge ${p.status==='paid'?'paid':'pending'}">${statusLabel(p.status)}</span></div><div class="pc-grid" style="margin-top:12px"><div class="pc-item"><span>${t('daysWorked')}</span><strong>${Number(p.days_worked||0)}</strong></div><div class="pc-item"><span>${t('salaryMonth')}</span><strong>${money(p.monthly_salary)}</strong></div><div class="pc-item"><span>${t('salaryEarned')}</span><strong>${money(p.earned_salary||p.amount)}</strong></div><div class="pc-item"><span>${t('cash')}</span><strong>${money(p.cash_amount)}</strong></div><div class="pc-item"><span>${t('mpesa')}</span><strong>${money(p.mpesa_amount)}</strong></div><div class="pc-item"><span>${t('mpesaNumber')}</span><strong>${esc(p.mpesa_phone||'—')}</strong></div><div class="pc-item"><span>${t('actualPaid')}</span><strong>${money(p.actual_paid_amount)}</strong></div><div class="pc-item"><span>${t('reference')}</span><strong>${esc(p.payment_reference||'—')}</strong></div></div>${p.observation?`<div class="muted" style="margin-top:10px">${esc(p.observation)}</div>`:''}<div class="actions" style="margin-top:12px">${currentRole==='admin'?`<button class="btn mini" data-editpay="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-delpay="${p.id}">${t('delete')}</button>`:''}${currentRole==='site_manager'&&p.status==='pending'?`<button class="btn mini" data-editpay="${p.id}">${t('edit')}</button>`:''}${canProcess()?`<button class="btn mini primary" data-process="${p.id}">${t('process')}</button>`:''}${canProof()&&p.proof_path?`<button class="btn mini" data-proof="${p.id}">${t('viewProof')}</button>`:''}</div></article>`}
+function bindPaymentActions(){document.querySelectorAll('[data-editpay]').forEach(b=>b.onclick=()=>openPayroll(b.dataset.editpay));document.querySelectorAll('[data-delpay]').forEach(b=>b.onclick=()=>deletePayment(b.dataset.delpay));document.querySelectorAll('[data-process]').forEach(b=>b.onclick=()=>openProcess(b.dataset.process));document.querySelectorAll('[data-proof]').forEach(b=>b.onclick=()=>viewProof(b.dataset.proof))}
+function renderPayrollAll(){const rows=state.payments;$('mainView').innerHTML=`<section class="card"><div class="card-head stack-mobile"><div><h2>${t('payroll')}</h2><p>${t(currentRole==='site_manager'?'siteManagerRule':['accountant','hr'].includes(currentRole)?'accountingRule':'sub')}</p></div></div><div class="filters"><input id="paySearch" type="search" placeholder="${t('name')} / ${t('phone')}"><select id="payRound"><option value="">${t('wholeSite')}</option>${state.rounds.map(r=>`<option value="${r.id}">${esc(r.title||`${t('rounds')} ${roundNo(r.id)}`)}</option>`).join('')}</select></div><div id="payCards"></div></section>`;const draw=()=>{const q=$('paySearch').value.toLowerCase(),rid=$('payRound').value;const list=rows.filter(p=>{const w=workerBy(p.worker_id);return(!q||`${w?.name} ${w?.phone} ${p.mpesa_phone}`.toLowerCase().includes(q))&&(!rid||p.round_id===rid)});$('payCards').innerHTML=list.length?list.map(paymentCard).join(''):`<div class="empty">${t('noData')}</div>`;bindPaymentActions()};draw();$('paySearch').oninput=draw;$('payRound').onchange=draw}
+function renderWorkers(){$('mainView').innerHTML=`<section class="card"><div class="card-head stack-mobile"><div><h2>${t('workers')}</h2><p>${t('roleHint')}</p></div>${canPrepare()?`<button class="btn primary" id="addWorker">${t('newWorker')}</button>`:''}</div><div class="filters"><input id="workerSearch" type="search" placeholder="${t('name')} / ${t('phone')}"></div><div id="workerList" class="worker-grid"></div></section>`;const draw=()=>{const q=$('workerSearch').value.toLowerCase(),list=state.workers.filter(w=>!q||`${w.name} ${w.phone} ${roleName(w.role_id)}`.toLowerCase().includes(q));$('workerList').innerHTML=list.length?list.map(w=>`<article class="worker-card"><div class="worker-id">EMP-${String(w.employee_no||0).padStart(3,'0')}</div><h3>${esc(w.name)}</h3><div class="worker-meta">${roleName(w.role_id)}<br>${esc(w.phone)}${w.employment_date?`<br>${t('employment')}: ${fmtDate(w.employment_date)}`:''}${w.note?`<br>${esc(w.note)}`:''}</div>${currentRole==='admin'?`<div class="actions"><button class="btn mini" data-editworker="${w.id}">${t('edit')}</button><button class="btn mini danger-outline" data-delworker="${w.id}">${t('delete')}</button></div>`:''}</article>`).join(''):`<div class="empty">${t('noData')}</div>`;document.querySelectorAll('[data-editworker]').forEach(b=>b.onclick=()=>openWorker(b.dataset.editworker));document.querySelectorAll('[data-delworker]').forEach(b=>b.onclick=()=>deleteWorker(b.dataset.delworker))};draw();$('workerSearch').oninput=draw;if($('addWorker'))$('addWorker').onclick=()=>openWorker()}
+function renderRoles(){$('mainView').innerHTML=`<section class="card"><div class="card-head stack-mobile"><div><h2>${t('roles')}</h2><p>${t('roleHint')}</p></div>${currentRole==='admin'?`<button class="btn primary" id="addRole">${t('addRole')}</button>`:''}</div><div class="role-list">${state.roles.length?state.roles.map(r=>`<article class="role-item"><strong>${esc(roleName(r.id))}</strong><div class="muted">${esc(r.code)}</div>${currentRole==='admin'?`<div class="actions" style="margin-top:10px"><button class="btn mini" data-editrole="${r.id}">${t('edit')}</button>${r.code!=='UNASSIGNED'?`<button class="btn mini danger-outline" data-delrole="${r.id}">${t('delete')}</button>`:''}</div>`:''}</article>`).join(''):`<div class="empty">${t('noData')}</div>`}</div></section>`;if($('addRole'))$('addRole').onclick=()=>openRole();document.querySelectorAll('[data-editrole]').forEach(b=>b.onclick=()=>openRole(b.dataset.editrole));document.querySelectorAll('[data-delrole]').forEach(b=>b.onclick=()=>deleteRole(b.dataset.delrole))}
+async function renderTools(){let req='';if(currentRole==='admin'){try{const d=await api('list_requests'),rows=(d.requests||[]).filter(x=>x.status==='pending');req=`<section class="card"><h2>${t('requests')}</h2>${rows.length?rows.map(x=>`<div class="request-card"><div class="request-type">${x.request_type==='export_round'?t('requestTypeExport'):t('requestTypeShare')}</div><strong>${esc(x.requester_name||t('site_manager'))}</strong><div class="muted">${esc(roundBy(x.round_id)?.title||`${t('rounds')} ${roundNo(x.round_id)}`)} · ${fmtDate(x.created_at)}</div>${x.request_type==='share_round'?`<div>${esc(x.recipient_name||'—')} · ${esc(x.recipient_phone||'—')} · ${roleLabel(x.recipient_role)}</div>`:''}${x.note?`<div>${esc(x.note)}</div>`:''}<div class="actions" style="margin-top:10px"><button class="btn mini primary" data-approve="${x.id}">${x.request_type==='share_round'?t('approve'):t('approveOnly')}</button><button class="btn mini danger-outline" data-reject="${x.id}">${t('reject')}</button></div></div>`).join(''):`<div class="empty">${t('noRequests')}</div>`}</section>`}catch(e){req=''}}
+let exportButtons=canExportFree()?`<button class="btn primary" id="exportSite">${t('exportSite')}</button>`:currentRole==='site_manager'?`<button class="btn primary" id="siteExportRequest">${t('requestExport')}</button>`:'';
+$('mainView').innerHTML=`<section class="card"><h2>${t('tools')}</h2><div class="tool-grid">${exportButtons}<button class="btn" id="refreshTools">↻ ${t('refresh')}</button></div><div class="alert">${t(currentRole==='site_manager'?'siteManagerRule':currentRole==='management'?'managementRule':['accountant','hr'].includes(currentRole)?'accountingRule':currentRole==='viewer'?'viewerRule':'roleHint')}</div></section>${req}`;$('refreshTools').onclick=()=>sync(true);if($('exportSite'))$('exportSite').onclick=()=>exportExcel(null);if($('siteExportRequest'))$('siteExportRequest').onclick=()=>requestExportChooser();document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>resolveRequest(b.dataset.approve,true));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>resolveRequest(b.dataset.reject,false))}
+function modal(html){const d=document.createElement('dialog');d.innerHTML=`<div class="modal-card">${html}</div>`;document.body.appendChild(d);d.addEventListener('close',()=>d.remove());d.showModal();return d}
+function openRoundForm(id=null){if(currentRole!=='admin')return;const r=id?roundBy(id):null,d=modal(`<div class="modal-head"><div><span class="eyebrow">${t('rounds').toUpperCase()}</span><h2>${t('roundForm')}</h2></div><button class="icon-btn" id="x">×</button></div><div class="form-grid one"><label>${t('site')}<input id="rSite" value="${esc(r?.site_name||'BOLEBOLE 3')}"></label><label>${t('roundTitle')}<input id="rTitle" value="${esc(r?.title||'')}"></label><div class="form-grid"><label>${t('periodStart')} *<input id="rStart" type="date" value="${r?.period_start||today()}"></label><label>${t('periodEnd')} *<input id="rEnd" type="date" value="${r?.period_end||today()}"></label></div>${r?`<label>${t('roundStatus')}<select id="rStatus"><option value="open" ${r.status==='open'?'selected':''}>${t('openStatus')}</option><option value="submitted" ${r.status==='submitted'?'selected':''}>${t('submittedStatus')}</option><option value="closed" ${r.status==='closed'?'selected':''}>${t('closedStatus')}</option></select></label>`:''}</div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button>${r?`<button class="btn danger-outline" id="delete">${t('delete')}</button>`:''}<button class="btn primary" id="save">${t('save')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();if(d.querySelector('#delete'))d.querySelector('#delete').onclick=async()=>{if(!confirm(t('confirmDelete')))return;try{await api('delete_round',{id:r.id});d.close();activeRoundId=null;await sync(false);toast(t('roundDeleted'))}catch(e){toast(e.message)}};d.querySelector('#save').onclick=async()=>{try{await api('save_round',{round:{id:r?.id,site_name:d.querySelector('#rSite').value,title:d.querySelector('#rTitle').value,period_start:d.querySelector('#rStart').value,period_end:d.querySelector('#rEnd').value,status:r?d.querySelector('#rStatus').value:'open',created_by:'Admin'}});d.close();await sync(false);toast(t('roundSaved'))}catch(e){toast(e.message)}}}
+function openWorker(id=null){if(!canPrepare())return;const w=id?workerBy(id):null;if(currentRole==='site_manager'&&id)return;const d=modal(`<div class="modal-head"><div><span class="eyebrow">${t('workers').toUpperCase()}</span><h2>${t('workerForm')}</h2></div><button class="icon-btn" id="x">×</button></div><div class="form-grid one"><label>${t('name')} *<input id="wName" value="${esc(w?.name||'')}"></label><label>${t('role')}<select id="wRole"><option value="">${t('unassigned')}</option>${state.roles.filter(r=>r.code!=='UNASSIGNED').map(r=>`<option value="${r.id}" ${w?.role_id===r.id?'selected':''}>${esc(roleName(r.id))}</option>`).join('')}</select></label><label>${t('phone')} *<input id="wPhone" value="${esc(w?.phone||'')}" inputmode="tel"></label><label>${t('employmentDate')}<input id="wDate" type="date" value="${w?.employment_date||''}"></label><label>${t('observation')}<textarea id="wNote">${esc(w?.note||'')}</textarea></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="save">${t('save')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#save').onclick=async()=>{try{await api('upsert_worker',{worker:{id:w?.id,name:d.querySelector('#wName').value,role_id:d.querySelector('#wRole').value||null,phone:d.querySelector('#wPhone').value,employment_date:d.querySelector('#wDate').value||null,note:d.querySelector('#wNote').value}});d.close();await sync(false);toast(t('saved'))}catch(e){toast(e.message)}}}
+function payrollCalc(d){const days=Number(d.querySelector('#pDays').value||0),basis=Number(d.querySelector('#pBasis').value||30),monthly=Number(d.querySelector('#pMonthly').value||0),earned=basis>0?Math.round(monthly*days/basis*100)/100:0;d.querySelector('#pEarned').textContent=money(earned);return earned}
+function openPayroll(id=null,roundId=null){if(!canPrepare())return;const p=id?state.payments.find(x=>x.id===id):null,rid=p?.round_id||roundId||scopeRoundId||activeRoundId;if(!rid)return toast(t('roundRequired'));const r=roundBy(rid);if(r?.status==='closed')return;const d=modal(`<div class="modal-head"><div><span class="eyebrow">${t('payroll').toUpperCase()}</span><h2>${t('paymentForm')}</h2></div><button class="icon-btn" id="x">×</button></div><div class="scope-banner">${esc(r?.title||`${t('rounds')} ${roundNo(rid)}`)} · ${fmtDate(r?.period_start)} → ${fmtDate(r?.period_end)}</div><div class="form-grid one"><label>${t('worker')} *<select id="pWorker"><option value="">—</option>${state.workers.map(w=>`<option value="${w.id}" ${p?.worker_id===w.id?'selected':''}>${esc(w.name)} — ${esc(roleName(w.role_id))}</option>`).join('')}</select></label><label>${t('paymentDate')} *<input id="pDate" type="date" value="${p?.payment_date||today()}"></label><div class="form-grid"><label>${t('daysWorked')} *<input id="pDays" type="number" min="0" step="0.5" value="${p?.days_worked??30}"></label><label>${t('basis')}<input id="pBasis" type="number" min="1" value="${p?.payroll_days_basis??30}"></label></div><label>${t('monthlySalary')} *<input id="pMonthly" type="number" min="0" step="0.01" value="${p?.monthly_salary||''}"></label><div class="calc-box"><span>${t('salaryEarned')}</span><strong id="pEarned" style="display:block;font-size:1.3rem">${money(p?.earned_salary||0)}</strong><div class="form-note">${t('basisHelp')}</div></div><div class="form-grid"><label>${t('cash')} *<input id="pCash" type="number" min="0" step="0.01" value="${p?.cash_amount||0}"></label><label>${t('mpesa')} *<input id="pMpesa" type="number" min="0" step="0.01" value="${p?.mpesa_amount||0}"></label></div><label>${t('mpesaNumber')}<input id="pMpesaNo" value="${esc(p?.mpesa_phone||'')}" inputmode="tel"></label><label>${t('preparedBy')}<input id="pPrepared" value="${esc(p?.prepared_by||'')}"></label><label>${t('observation')}<textarea id="pObs">${esc(p?.observation||'')}</textarea></label><div class="form-note">${t('splitHelp')}</div></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="save">${t('save')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();['pDays','pBasis','pMonthly'].forEach(x=>d.querySelector('#'+x).oninput=()=>payrollCalc(d));payrollCalc(d);d.querySelector('#save').onclick=async()=>{const earned=payrollCalc(d),cash=Number(d.querySelector('#pCash').value||0),mpesa=Number(d.querySelector('#pMpesa').value||0);if(Math.abs(cash+mpesa-earned)>.02)return toast(t('cashMismatch'));try{await api('upsert_payment',{payment:{id:p?.id,round_id:rid,worker_id:d.querySelector('#pWorker').value,payment_date:d.querySelector('#pDate').value,days_worked:Number(d.querySelector('#pDays').value),payroll_days_basis:Number(d.querySelector('#pBasis').value),monthly_salary:Number(d.querySelector('#pMonthly').value),cash_amount:cash,mpesa_amount:mpesa,mpesa_phone:d.querySelector('#pMpesaNo').value,prepared_by:d.querySelector('#pPrepared').value,observation:d.querySelector('#pObs').value,currency:'FC'}});d.close();await sync(false);toast(t('saved'))}catch(e){toast(e.message)}}}
+async function compressImage(file){return new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{let w=im.width,h=im.height,max=1400;if(w>max||h>max){const s=Math.min(max/w,max/h);w=Math.round(w*s);h=Math.round(h*s)}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);resolve(c.toDataURL('image/jpeg',.78))};im.onerror=reject;im.src=rd.result};rd.onerror=reject;rd.readAsDataURL(file)})}
+function openProcess(id){const p=state.payments.find(x=>x.id===id);if(!p||!canProcess())return;const d=modal(`<div class="modal-head"><div><span class="eyebrow">${t('process').toUpperCase()}</span><h2>${esc(workerBy(p.worker_id)?.name||'—')}</h2></div><button class="icon-btn" id="x">×</button></div><div class="calc-box"><span>${t('salaryEarned')}</span><strong style="display:block">${money(p.earned_salary||p.amount)}</strong></div><div class="form-grid one" style="margin-top:12px"><label>${t('status')}<select id="xStatus"><option value="paid" ${p.status==='paid'?'selected':''}>${t('paid')}</option><option value="partial" ${p.status==='partial'?'selected':''}>${t('partial')}</option><option value="pending" ${p.status==='pending'?'selected':''}>${t('pending')}</option><option value="failed" ${p.status==='failed'?'selected':''}>${t('failed')}</option></select></label><label>${t('actualPaid')}<input id="xActual" type="number" min="0" step="0.01" value="${p.actual_paid_amount||p.earned_salary||p.amount||0}"></label><label>${t('reference')}<input id="xRef" value="${esc(p.payment_reference||'')}"></label><label>${t('processedBy')}<input id="xBy" value="${esc(p.processed_by||'')}"></label><label>${t('uploadProof')}<input id="xProof" type="file" accept="image/*" capture="environment"></label><div class="form-note">${t('photoRequired')}</div></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="save">${t('save')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#save').onclick=async()=>{try{const status=d.querySelector('#xStatus').value,file=d.querySelector('#xProof').files[0];if(['paid','partial'].includes(status)&&!p.proof_path&&!file)return toast(t('photoRequired'));if(file){await api('upload_proof',{id:p.id,dataUrl:await compressImage(file),uploadedBy:d.querySelector('#xBy').value})}await api('process_payment',{id:p.id,status,actualPaidAmount:Number(d.querySelector('#xActual').value||0),paymentReference:d.querySelector('#xRef').value,processedBy:d.querySelector('#xBy').value});d.close();await sync(false);toast(t('processingSaved'))}catch(e){toast(e.message)}}}
+async function viewProof(id){try{const d=await api('proof_url',{id});window.open(d.url,'_blank','noopener')}catch(e){toast(e.message)}}
+function openRole(id=null){if(currentRole!=='admin')return;const r=id?state.roles.find(x=>x.id===id):null,d=modal(`<div class="modal-head"><h2>${t('manageRoles')}</h2><button class="icon-btn" id="x">×</button></div><div class="form-grid one"><label>${t('roleCode')}<input id="rCode" value="${esc(r?.code||'')}" ${r?.code==='UNASSIGNED'?'disabled':''}></label><label>${t('roleEN')}<input id="rEN" value="${esc(r?.name_en||'')}"></label><label>${t('roleFR')}<input id="rFR" value="${esc(r?.name_fr||'')}"></label><label>${t('roleZH')}<input id="rZH" value="${esc(r?.name_zh||'')}"></label><label>${t('roleLN')}<input id="rLN" value="${esc(r?.name_ln||'')}"></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="save">${t('save')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#save').onclick=async()=>{try{await api('save_role',{roleData:{id:r?.id,code:d.querySelector('#rCode').value||r?.code,name_en:d.querySelector('#rEN').value,name_fr:d.querySelector('#rFR').value,name_zh:d.querySelector('#rZH').value,name_ln:d.querySelector('#rLN').value,sort_order:r?.sort_order||0}});d.close();await sync(false);toast(t('roleSaved'))}catch(e){toast(e.message)}}}
+async function deleteRole(id){if(!confirm(t('confirmDelete')))return;try{await api('delete_role',{id});await sync(false);toast(t('deleted'))}catch(e){toast(e.message)}}
+async function deleteWorker(id){if(!confirm(t('confirmDelete')))return;try{await api('delete_worker',{id});await sync(false);toast(t('deleted'))}catch(e){toast(e.message)}}
+async function deletePayment(id){if(!confirm(t('confirmDelete')))return;try{await api('delete_payment',{id});await sync(false);toast(t('deleted'))}catch(e){toast(e.message)}}
 
-}
-function updateLanguageButtons(){
-  document.querySelectorAll('[data-lang]').forEach(btn=>btn.classList.toggle('active',btn.dataset.lang===currentLanguage));
-}
-function bindLanguageButtons(){
-  document.querySelectorAll('[data-lang]').forEach(btn=>{
-    btn.onclick=()=>changeLanguage(btn.dataset.lang);
-  });
-  updateLanguageButtons();
-}
-function changeLanguage(lang){
-  currentLanguage=lang;
-  localStorage.setItem(LANGUAGE_KEY,lang);
-  renderAll();
-  translateStaticUI();
-  updateLanguageButtons();
-}
+const SHARE={
+en:(name,role,code,url,roundNoText,dates,site)=>`BOLEBOLE 3 — SALARY PAYMENT SYSTEM
+Site: ${site||'BL3'}${roundNoText?`
+Salary Round ${roundNoText}: ${dates}`:''}
 
+${name?`For: ${name}
+`:''}Access level: ${role}
+ACCESS CODE:
+${code}
+Open salary link: ${url}
 
-function loadSettings(){
-  try { return {siteName:'Bolebole 3',currency:'FC',...(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'))}; }
-  catch { return {siteName:'Bolebole 3',currency:'FC'}; }
-}
-function saveSettings(){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); }
-function money(n){ return `${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)} ${state.settings.currency}`; }
-function formatDate(d){ if(!d)return ''; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; }
-function getWorker(id){ return state.workers.find(w=>w.id===id); }
-function workerCode(w){ return `EMP-${String(w.employeeNo || 0).padStart(3,'0')}`; }
-function paymentNo(p){
-  const ordered=state.payments.slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
-  return String(ordered.findIndex(x=>x.id===p.id)+1).padStart(3,'0');
-}
-function toast(msg){
-  const el=$('toast'); if(!el)return; el.textContent=msg; el.classList.add('show');
-  clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2400);
-}
-function switchView(view){
-  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===view));
-  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
-}
+Developed by Nelson Moraro`,
+fr:(name,role,code,url,roundNoText,dates,site)=>`BOLEBOLE 3 — SYSTÈME DE PAIEMENT DES SALAIRES
+Site : ${site||'BL3'}${roundNoText?`
+Période de salaire ${roundNoText} : ${dates}`:''}
 
-async function api(action, payload={}){
-  const res = await fetch(API_URL, {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({accessCode,action,...payload})
-  });
-  let data={}; try{ data=await res.json(); }catch{}
-  if(res.status===401){ logout(false); throw new Error('Code d’accès incorrect'); }
-  if(!res.ok) throw new Error(data.error || `Erreur serveur (${res.status})`);
-  return data;
-}
-function mapWorker(w){ return {id:w.id,employeeNo:w.employee_no,name:w.name,phone:w.phone,note:w.note||'',createdAt:w.created_at,updatedAt:w.updated_at}; }
-function mapPayment(p){ return {
-  id:p.id,workerId:p.worker_id,amount:Number(p.amount),currency:p.currency||'FC',
-  date:p.payment_date,status:p.status,observation:p.observation||'',
-  paymentReference:p.payment_reference||'',processedBy:p.processed_by||'',
-  processedAt:p.processed_at||null,createdAt:p.created_at,updatedAt:p.updated_at
-}; }
-async function syncData(silent=false){
-  if(!accessCode || syncing) return;
-  syncing=true;
-  try{
-    const data=await api('list');
-    currentRole=data.role||currentRole;
-    state.workers=(data.workers||[]).map(mapWorker);
-    state.payments=(data.payments||[]).map(mapPayment);
-    renderAll();
-    if(!silent) toast('Données synchronisées');
-  }catch(e){ if(!silent) toast(e.message); }
-  finally{ syncing=false; }
-}
+${name?`Pour : ${name}
+`:''}Niveau d’accès : ${role}
+CODE D’ACCÈS :
+${code}
+Ouvrir le lien salaire : ${url}
 
-function injectAccessUI(){
-  const style=document.createElement('style');
-  style.textContent=`
-    .access-overlay{position:fixed;inset:0;background:#f4f7fb;z-index:99999;display:grid;place-items:center;padding:20px}
-    .access-box{width:min(430px,100%);background:#fff;border:1px solid #e4e7ec;border-radius:22px;padding:24px;box-shadow:0 20px 60px rgba(16,24,40,.14)}
-    .access-box h2{margin:4px 0 8px;font-size:1.55rem}.access-box p{color:#667085;margin:0 0 18px;line-height:1.45}
-    .access-box input{font-size:1.05rem;text-transform:uppercase}.access-box .btn{width:100%;margin-top:10px}
-    .sync-pill{position:fixed;right:14px;bottom:14px;z-index:1000;background:#101828;color:white;border-radius:999px;padding:7px 10px;font-size:.75rem;opacity:.9}
-  `;
-  document.head.appendChild(style);
-  const overlay=document.createElement('div'); overlay.id='accessOverlay'; overlay.className='access-overlay hidden';
-  overlay.innerHTML=`<div class="access-box"><div class="eyebrow">BOLEBOLE 3</div><h2>Accès au registre des salaires</h2><p>Entrez votre code d’accès. Votre rôle détermine ce que vous pouvez modifier.</p>
-  <div class="language-choices" aria-label="Choisir la langue">
-    <button type="button" class="lang-choice" data-lang="fr">Français</button>
-    <button type="button" class="lang-choice" data-lang="en">English</button>
-    <button type="button" class="lang-choice" data-lang="zh">中文</button>
-    <button type="button" class="lang-choice" data-lang="ln">Lingala</button>
-  </div>
-  <input id="accessCodeInput" type="password" autocomplete="current-password" placeholder="Code d’accès"><button id="accessLoginBtn" class="btn primary">Ouvrir le registre</button><div id="accessError" style="color:#b42318;margin-top:10px;font-size:.88rem"></div></div>`;
-  document.body.appendChild(overlay);
-  const pill=document.createElement('div'); pill.id='syncPill'; pill.className='sync-pill hidden'; pill.textContent='☁ Synchronisé'; document.body.appendChild(pill);
-  $('accessLoginBtn').onclick=loginFromOverlay;
-  $('accessCodeInput').addEventListener('keydown',e=>{if(e.key==='Enter')loginFromOverlay();});
+Developed by Nelson Moraro`,
+zh:(name,role,code,url,roundNoText,dates,site)=>`BOLEBOLE 3 — 工资支付系统
+站点：${site||'BL3'}${roundNoText?`
+工资周期 ${roundNoText}：${dates}`:''}
 
-  const settingsCard=$('settings')?.querySelector('.card:last-of-type');
-  if(settingsCard){
-    const row=document.createElement('div'); row.className='tool-grid'; row.style.marginTop='14px';
-    row.innerHTML='<button class="btn" id="syncNowBtn">Synchroniser maintenant</button><button class="btn danger-outline" id="logoutBtn">Déconnexion</button>';
-    settingsCard.appendChild(row);
-    $('syncNowBtn').onclick=()=>syncData(false); $('logoutBtn').onclick=()=>logout(true);
-  }
-  if($('clearBtn')) $('clearBtn').textContent='Effacer toutes les données partagées';
+${name?`收件人：${name}
+`:''}访问级别：${role}
+访问代码：
+${code}
+打开工资链接：${url}
 
-  const dlg=document.createElement('dialog');
-  dlg.id='processDialog';
-  dlg.innerHTML=`<form method="dialog" class="modal-card">
-    <div class="modal-head"><div><span class="eyebrow">COMPTABILITÉ</span><h2>Traiter le paiement</h2></div>
-    <button class="icon-btn" type="button" data-close-dialog="processDialog" aria-label="Fermer">×</button></div>
-    <input type="hidden" id="processPaymentId">
-    <div class="form-grid one">
-      <label>Statut<select id="processStatus"><option value="paid">Payé</option><option value="pending">En attente</option><option value="failed">Échec</option></select></label>
-      <label>Référence / transaction<input id="processReference" placeholder="Ex. Référence banque / mobile money"></label>
-      <label>Traité par<input id="processBy" placeholder="Nom du comptable"></label>
-    </div>
-    <div class="modal-actions"><button class="btn" type="button" data-close-dialog="processDialog">Annuler</button>
-    <button class="btn primary" type="button" id="processSaveBtn">Enregistrer</button></div>
-  </form>`;
-  document.body.appendChild(dlg);
-  $('processSaveBtn').onclick=saveProcessedPayment;
-  if($('shareTopBtn'))$('shareTopBtn').onclick=shareApp;
-  if($('logoutTopBtn'))$('logoutTopBtn').onclick=()=>logout(true);
-  bindLanguageButtons();
-  translateStaticUI();
-}
-async function loginFromOverlay(){
-  const input=$('accessCodeInput'); const err=$('accessError');
-  const candidate=(input.value||'').trim().toUpperCase(); if(!candidate)return;
-  $('accessLoginBtn').disabled=true; $('accessLoginBtn').textContent='Connexion…'; err.textContent='';
-  accessCode=candidate;
-  try{
-    const auth=await api('ping');
-    currentRole=auth.role||'admin';
-    localStorage.setItem(ACCESS_KEY,accessCode);
-    $('accessOverlay').classList.add('hidden'); $('syncPill').classList.remove('hidden');
-    await syncData(true); toast('Registre partagé connecté');
-  }catch(e){ err.textContent=e.message; accessCode=''; }
-  finally{ $('accessLoginBtn').disabled=false; $('accessLoginBtn').textContent='Ouvrir le registre'; }
-}
-function logout(showToast=true){
-  localStorage.removeItem(ACCESS_KEY); accessCode=''; state.workers=[]; state.payments=[]; renderAll();
-  $('accessOverlay')?.classList.remove('hidden'); $('syncPill')?.classList.add('hidden');
-  if(showToast) toast('Déconnecté');
-}
-async function bootAuth(){
-  injectAccessUI();
-  if(!accessCode){ $('accessOverlay').classList.remove('hidden'); return; }
-  try{ const auth=await api('ping'); currentRole=auth.role||'admin'; $('syncPill').classList.remove('hidden'); await syncData(true); }
-  catch{ logout(false); }
-}
+Developed by Nelson Moraro`,
+ln:(name,role,code,url,roundNoText,dates,site)=>`BOLEBOLE 3 — SYSTÈME YA KOFUTA SALAIRE
+Site: ${site||'BL3'}${roundNoText?`
+Période ya salaire ${roundNoText}: ${dates}`:''}
 
+${name?`Mpo na: ${name}
+`:''}Niveau ya accès: ${role}
+CODE YA ACCÈS:
+${code}
+Fungola lien ya salaire: ${url}
 
-async function shareApp(){
-  const d={title:'BL3 Salary',text:'BL3 Salary — Developed by Nelson Moraro',url:'https://bl3-salary.pages.dev'};
-  try{
-    if(navigator.share) await navigator.share(d);
-    else if(navigator.clipboard){await navigator.clipboard.writeText(d.url);toast('Lien copié');}
-    else prompt('Copiez ce lien',d.url);
-  }catch(e){if(e?.name!=='AbortError')toast('Impossible de partager');}
+Developed by Nelson Moraro`
 }
-function applyRoleUI(){
-  const accountant=currentRole==='accountant';
-  const viewer=currentRole==='viewer';
-  const restricted=accountant||viewer;
-  ['newWorkerBtn','quickWorkerBtn','newPaymentBtn','quickPaymentBtn','clearBtn','saveSettingsBtn','backupBtn'].forEach(id=>{
-    const el=$(id); if(el) el.classList.toggle('hidden',restricted);
-  });
-  const restore=document.querySelector('label.file-btn'); if(restore) restore.classList.toggle('hidden',restricted);
-  const workerTab=document.querySelector('.tab[data-view="workers"]');
-  if(workerTab) workerTab.classList.toggle('hidden',accountant);
-  if(accountant && document.querySelector('#workers.view.active')) switchView('payments');
-  const pill=$('syncPill');
-  if(pill) pill.textContent=accountant?`☁ ${t('accountant')} · ${t('synced')}`:viewer?`☁ ${t('viewer')} · ${t('synced')}`:`☁ ${t('admin')} · ${t('synced')}`;
-}
-function openProcessPayment(id){
-  const p=state.payments.find(x=>x.id===id); if(!p)return;
-  $('processPaymentId').value=p.id;
-  $('processStatus').value=p.status==='failed'?'failed':p.status;
-  $('processReference').value=p.paymentReference||'';
-  $('processBy').value=p.processedBy||'';
-  $('processDialog').showModal();
-}
-async function saveProcessedPayment(){
-  const id=$('processPaymentId').value;
-  const status=$('processStatus').value;
-  const paymentReference=$('processReference').value.trim();
-  const processedBy=$('processBy').value.trim();
-  if(status==='paid' && !paymentReference) return toast('Ajoutez la référence du paiement');
-  if(!processedBy) return toast('Ajoutez le nom du comptable');
-  try{
-    const out=await api('process_payment',{id,status,paymentReference,processedBy});
-    $('processDialog').close();
-    await syncData(true);
-    toast(status==='paid'?'Paiement marqué payé':status==='failed'?'Paiement marqué échec':'Paiement remis en attente');
-    const payment=mapPayment(out.payment);
-    if(status==='paid') setTimeout(()=>askConfirm('Envoyer le reçu WhatsApp ?','Le paiement est traité. Voulez-vous ouvrir WhatsApp avec le reçu préparé ?',()=>openWhatsApp(payment)),120);
-  }catch(e){toast(e.message);}
-}
+function shareDialog(roundId=null){if(currentRole==='site_manager')return siteManagerRequestShare(roundId);if(currentRole==='viewer')return;const fixed=currentRole==='accountant'?'accountant':currentRole==='hr'?'hr':currentRole==='management'?'management':null,r=roundId?roundBy(roundId):null,d=modal(`<div class="modal-head"><h2>${roundId?t('shareRound'):t('shareSite')}</h2><button class="icon-btn" id="x">×</button></div><div class="form-grid one"><label>${t('recipient')}<input id="sName"></label><label>${t('whatsapp')}<input id="sPhone" placeholder="+243..."></label><label>${t('language')}<select id="sLang"><option value="en">English</option><option value="fr">Français</option><option value="zh">中文</option><option value="ln">Lingala</option></select></label><label>${t('shareAs')}<select id="sRole" ${fixed?'disabled':''}>${fixed?`<option value="${fixed}">${roleLabel(fixed)}</option>`:`${roundId?`<option value="site_manager">${t('site_manager')}</option>`:''}<option value="management">${t('management')}</option><option value="accountant">${t('accountant')}</option><option value="hr">${t('hr')}</option><option value="viewer">${t('viewer')}</option>`}</select></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="send">${t('send')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#send').onclick=async()=>{try{const target=d.querySelector('#sRole').value,res=await api('share_code',{targetRole:target}),lang=d.querySelector('#sLang').value,name=d.querySelector('#sName').value,phone=d.querySelector('#sPhone').value.replace(/[^\d]/g,''),url=scopedUrl(roundId),rnum=roundId?String(roundNo(roundId)):'',dates=roundId?`${fmtDate(r?.period_start)} → ${fmtDate(r?.period_end)}`:'',site=r?.site_name||'BL3',msg=SHARE[lang](name,I[lang]?.[target]||target,res.code,url,rnum,dates,site);if(phone)window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank');else if(navigator.share)await navigator.share({title:'BL3 Salary',text:msg,url});else await navigator.clipboard.writeText(msg);d.close()}catch(e){toast(e.message)}}}
+function siteManagerRequestShare(roundId){if(!roundId)return toast(t('roundRequired'));const r=roundBy(roundId),d=modal(`<div class="modal-head"><h2>${t('requestShare')}</h2><button class="icon-btn" id="x">×</button></div><div class="scope-banner">${esc(r?.title||`${t('rounds')} ${roundNo(roundId)}`)} · ${fmtDate(r?.period_start)} → ${fmtDate(r?.period_end)}</div><div class="form-grid one"><label>${t('requester')}<input id="qMe"></label><label>${t('recipient')}<input id="qName"></label><label>${t('whatsapp')}<input id="qPhone"></label><label>${t('recipientRole')}<select id="qRole"><option value="management">${t('management')}</option><option value="accountant">${t('accountant')}</option><option value="hr">${t('hr')}</option><option value="viewer">${t('viewer')}</option><option value="site_manager">${t('site_manager')}</option></select></label><label>${t('language')}<select id="qLang"><option value="en">English</option><option value="fr">Français</option><option value="zh">中文</option><option value="ln">Lingala</option></select></label><label>${t('note')}<textarea id="qNote"></textarea></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="send">${t('requestShare')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#send').onclick=async()=>{try{await api('request_permission',{request:{round_id:roundId,request_type:'share_round',requester_name:d.querySelector('#qMe').value,recipient_name:d.querySelector('#qName').value,recipient_phone:d.querySelector('#qPhone').value,recipient_role:d.querySelector('#qRole').value,language:d.querySelector('#qLang').value,note:d.querySelector('#qNote').value}});d.close();toast(t('requestSent'))}catch(e){toast(e.message)}}}
+function finishRoundRequest(roundId){const r=roundBy(roundId),d=modal(`<div class="modal-head"><h2>${t('finishRound')}</h2><button class="icon-btn" id="x">×</button></div><div class="scope-banner">${esc(r?.title||`${t('rounds')} ${roundNo(roundId)}`)}</div><div class="form-grid one"><label>${t('submitter')}<input id="fMe"></label><label>${t('recipient')}<input id="fName"></label><label>${t('whatsapp')}<input id="fPhone"></label><label>${t('recipientRole')}<select id="fRole"><option value="management">${t('management')}</option><option value="accountant">${t('accountant')}</option><option value="hr">${t('hr')}</option><option value="viewer">${t('viewer')}</option></select></label><label>${t('language')}<select id="fLang"><option value="en">English</option><option value="fr">Français</option><option value="zh">中文</option><option value="ln">Lingala</option></select></label><label>${t('note')}<textarea id="fNote"></textarea></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="send">${t('finishRound')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#send').onclick=async()=>{try{const me=d.querySelector('#fMe').value;await api('submit_round',{id:roundId,submittedBy:me});await api('request_permission',{request:{round_id:roundId,request_type:'share_round',requester_name:me,recipient_name:d.querySelector('#fName').value,recipient_phone:d.querySelector('#fPhone').value,recipient_role:d.querySelector('#fRole').value,language:d.querySelector('#fLang').value,note:d.querySelector('#fNote').value}});d.close();await sync(false);toast(t('submitted'))}catch(e){toast(e.message)}}}
+function requestExportChooser(){const d=modal(`<div class="modal-head"><h2>${t('requestExport')}</h2><button class="icon-btn" id="x">×</button></div><div class="form-grid one"><label>${t('rounds')}<select id="eRound"><option value="">—</option>${state.rounds.map(r=>`<option value="${r.id}">${esc(r.title||`${t('rounds')} ${roundNo(r.id)}`)}</option>`).join('')}</select></label><label>${t('requester')}<input id="eMe"></label><label>${t('note')}<textarea id="eNote"></textarea></label></div><div class="modal-actions"><button class="btn" id="cancel">${t('cancel')}</button><button class="btn primary" id="send">${t('requestExport')}</button></div>`);d.querySelector('#x').onclick=d.querySelector('#cancel').onclick=()=>d.close();d.querySelector('#send').onclick=async()=>{const rid=d.querySelector('#eRound').value;if(!rid)return toast(t('roundRequired'));try{await api('request_permission',{request:{round_id:rid,request_type:'export_round',requester_name:d.querySelector('#eMe').value,note:d.querySelector('#eNote').value,recipient_role:'site_manager'}});d.close();toast(t('exportRequestSent'))}catch(e){toast(e.message)}}}
+async function tryExportRound(roundId){if(canExportFree())return exportExcel(roundId);if(currentRole!=='site_manager')return;try{const x=await api('check_export',{roundId});if(x.allowed)return exportExcel(roundId);await api('request_permission',{request:{round_id:roundId,request_type:'export_round',requester_name:'Site Manager',note:'Excel export requested',recipient_role:'site_manager'}});toast(t('exportRequestSent'))}catch(e){toast(e.message)}}
+async function resolveRequest(id,approve){try{const x=await api('resolve_request',{id,status:approve?'approved':'rejected',approvedBy:'Admin'});if(approve&&x.request.request_type==='share_round'){const r=roundBy(x.request.round_id),lang=x.request.language||'en',url=scopedUrl(x.request.round_id),rnum=String(roundNo(x.request.round_id)),dates=`${fmtDate(r?.period_start)} → ${fmtDate(r?.period_end)}`,site=r?.site_name||'BL3',msg=SHARE[lang](x.request.recipient_name,I[lang]?.[x.request.recipient_role]||x.request.recipient_role,x.code,url,rnum,dates,site),phone=String(x.request.recipient_phone||'').replace(/[^\d]/g,'');if(phone)window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank');toast(t('shareApproved'))}else if(approve)toast(t('exportApproved'));await renderTools()}catch(e){toast(e.message)}}
 
-function whatsappMessage(p){
-  const w=getWorker(p.workerId); if(!w)return '';
-  const obs=p.observation||'';
-  if(currentLanguage==='en') return `Hello ${w.name}. Your payment of ${money(p.amount)} is ${p.status==='paid'?'paid':'pending'} for ${formatDate(p.date)}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Thank you.`;
-  if(currentLanguage==='zh') return `${w.name}，您好。您在 ${formatDate(p.date)} 的付款 ${money(p.amount)} ${p.status==='paid'?'已支付':'待处理'}。${obs?`备注：${obs}。`:''}工地：${state.settings.siteName}。谢谢。`;
-  if(currentLanguage==='ln') return `Mbote ${w.name}. Paiement na yo ya ${money(p.amount)} mpo na ${formatDate(p.date)} ${p.status==='paid'?'efutami':'ezali kozela'}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Matondi.`;
-  return `Bonjour ${w.name}. Votre paiement de ${money(p.amount)} ${p.status==='paid'?'a été payé':'est en attente'} pour le ${formatDate(p.date)}.${obs?` Observation: ${obs}.`:''} Site: ${state.settings.siteName}. Merci.`;
-}
-function openWhatsApp(p){
-  const w=getWorker(p.workerId); if(!w)return toast('Travailleur introuvable');
-  const phone=digits(w.phone); if(!phone)return toast('Numéro WhatsApp invalide');
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage(p))}`,'_blank','noopener');
-}
+// XLSX store writer
+const crcTable=(()=>{let t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0};
+const le16=v=>{let b=new Uint8Array(2);new DataView(b.buffer).setUint16(0,v,true);return b},le32=v=>{let b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,v>>>0,true);return b};
+const join=ps=>{let o=new Uint8Array(ps.reduce((s,p)=>s+p.length,0)),i=0;for(const p of ps){o.set(p,i);i+=p.length}return o};
+function zipStore(files){const e=new TextEncoder(),ls=[],cs=[];let off=0;for(const f of files){let n=e.encode(f.name),d=e.encode(f.data),c=crc32(d),z=d.length,L=join([le32(0x04034b50),le16(20),le16(0x0800),le16(0),le16(0),le16(0),le32(c),le32(z),le32(z),le16(n.length),le16(0),n,d]);ls.push(L);cs.push(join([le32(0x02014b50),le16(20),le16(20),le16(0x0800),le16(0),le16(0),le16(0),le32(c),le32(z),le32(z),le16(n.length),le16(0),le16(0),le16(0),le16(0),le32(0),le32(off),n]));off+=L.length}let c=join(cs),end=join([le32(0x06054b50),le16(0),le16(0),le16(files.length),le16(files.length),le32(c.length),le32(off),le16(0)]);return new Blob([...ls,c,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xml=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function colName(n){let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
+function exportExcel(roundId=null){if(currentRole==='viewer')return;const data=roundId?state.payments.filter(p=>p.round_id===roundId):state.payments,H=['Round','Start','End','Worker ID','Name','Role','Employment Date','Phone Number','Days Worked','Payroll Basis','Salary Per Month','Salary Earned','Cash','M-Pesa','Registered M-Pesa Number','Actual Paid','Status','Payment Reference','Processed By','Photo Proof','Payroll Date','Observation'];let rows=[H,...data.map(p=>{const w=workerBy(p.worker_id),r=roundBy(p.round_id);return[r?.title||`Round ${roundNo(p.round_id)}`,r?.period_start||'',r?.period_end||'',`EMP-${String(w?.employee_no||0).padStart(3,'0')}`,w?.name||'',roleName(w?.role_id),w?.employment_date||'',w?.phone||'',p.days_worked||0,p.payroll_days_basis||30,p.monthly_salary||0,p.earned_salary||p.amount||0,p.cash_amount||0,p.mpesa_amount||0,p.mpesa_phone||'',p.actual_paid_amount||0,statusLabel(p.status),p.payment_reference||'',p.processed_by||'',p.proof_path?'YES':'NO',p.payment_date||'',p.observation||'']})];let body=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>`<c r="${colName(ci)}${ri+1}" t="inlineStr"><is><t>${xml(v)}</t></is></c>`).join('')}</row>`).join(''),sheet=`<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><sheetData>${body}</sheetData><autoFilter ref="A1:V${rows.length}"/></worksheet>`,files=[{name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'},{name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},{name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="BL3 Payroll" sheetId="1" r:id="rId1"/></sheets></workbook>'},{name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'},{name:'xl/worksheets/sheet1.xml',data:sheet}];let blob=zipStore(files),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=roundId?`BL3_Salary_Round_${roundNo(roundId)}_${today()}.xlsx`:`BL3_Salary_Full_Site_${today()}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
-function renderDashboard(){
-  const paid=state.payments.filter(p=>p.status==='paid').reduce((s,p)=>s+Number(p.amount||0),0);
-  const pending=state.payments.filter(p=>p.status==='pending').reduce((s,p)=>s+Number(p.amount||0),0);
-  $('statWorkers').textContent=state.workers.length; $('statTotal').textContent=money(paid+pending); $('statPaid').textContent=money(paid); $('statPending').textContent=money(pending);
-  const recent=state.payments.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,6);
-  $('recentPayments').innerHTML=recent.length?recent.map(p=>{const w=getWorker(p.workerId);return `<div class="list-item"><div><strong>${esc(w?.name||t('workerDeleted'))}</strong><small>${formatDate(p.date)} · ${esc(p.observation||t('noObservation'))}</small></div><div><strong>${money(p.amount)}</strong><span class="badge ${p.status}">${p.status==='paid'?t('paid'):t('pending')}</span></div></div>`}).join(''):`<div class="empty">${t('noRecent')}</div>`;
-}
-function renderWorkers(){
-  const q=$('workerSearch').value.trim().toLowerCase();
-  const workers=state.workers.filter(w=>[w.name,w.phone,w.note].join(' ').toLowerCase().includes(q));
-  $('workersEmpty').classList.toggle('hidden',workers.length>0);
-  $('workersList').innerHTML=workers.map(w=>{
-    const totals=state.payments.filter(p=>p.workerId===w.id);
-    const paid=totals.filter(p=>p.status==='paid').reduce((sum,p)=>sum+Number(p.amount||0),0);
-    const actions=currentRole==='admin'
-      ? `<div class="actions"><button class="btn mini" data-action="pay-worker" data-id="${w.id}">${t('pay')}</button><button class="btn mini" data-action="edit-worker" data-id="${w.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-worker" data-id="${w.id}">${t('delete')}</button></div>`
-      : '';
-    return `<article class="worker-card"><div class="worker-id">${workerCode(w)}</div><h3>${esc(w.name)}</h3><div class="worker-meta">${esc(w.phone)}${w.note?`<br>${esc(w.note)}`:''}<br>${totals.length} ${t('paymentCount')} · ${money(paid)} ${t('paidLower')}</div>${actions}</article>`;
-  }).join('');
-}
-function renderPaymentWorkerOptions(){
-  const current=$('paymentWorker').value;
-  $('paymentWorker').innerHTML=`<option value="">${t('choose')}</option>`+state.workers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(w=>`<option value="${w.id}">${workerCode(w)} — ${esc(w.name)}</option>`).join('');
-  if(state.workers.some(w=>w.id===current))$('paymentWorker').value=current;
-}
-function renderPayments(){
-  const q=$('paymentSearch').value.trim().toLowerCase(),sf=$('statusFilter').value;
-  const payments=state.payments.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).filter(p=>{
-    const w=getWorker(p.workerId);
-    return [w?.name,w?.phone,p.observation,p.amount,p.date,p.paymentReference,p.processedBy].join(' ').toLowerCase().includes(q)&&(sf==='all'||p.status===sf);
-  });
-  $('paymentsEmpty').classList.toggle('hidden',payments.length>0);
-  $('paymentsTable').innerHTML=payments.map(p=>{
-    const w=getWorker(p.workerId);
-    const statusLabel=p.status==='paid'?t('paid'):p.status==='failed'?t('failed'):t('pending');
-    const statusClass=p.status==='paid'?'paid':'pending';
-    const audit=p.paymentReference||p.processedBy
-      ? `<div style="font-size:.75rem;color:#667085;margin-top:4px">${esc(p.paymentReference||t('noReference'))}${p.processedBy?` · ${esc(p.processedBy)}`:''}</div>`:'';
-    const actions=currentRole==='accountant'
-      ? `<button class="btn mini primary" data-action="process-payment" data-id="${p.id}">${t('process')}</button>`
-      : currentRole==='viewer' ? `<span style="color:#667085;font-size:.8rem">${t('viewer')}</span>` : `<button class="btn mini whatsapp" data-action="whatsapp" data-id="${p.id}">WhatsApp</button><button class="btn mini" data-action="edit-payment" data-id="${p.id}">${t('edit')}</button><button class="btn mini danger-outline" data-action="delete-payment" data-id="${p.id}">${t('delete')}</button>`;
-    return `<tr><td>${paymentNo(p)}</td><td><strong>${esc(w?.name||t('workerDeleted'))}</strong></td><td>${money(p.amount)}</td><td>${esc(w?.phone||'—')}</td><td>${esc(p.observation||'—')}${audit}</td><td>${formatDate(p.date)}</td><td><span class="badge ${statusClass}">${statusLabel}</span></td><td><div class="actions">${actions}</div></td></tr>`;
-  }).join('');
-}
-function renderSettings(){ $('siteNameInput').value=state.settings.siteName; $('currencyInput').value=state.settings.currency; }
-function renderAll(){renderDashboard();renderPaymentWorkerOptions();renderPayments();renderWorkers();renderSettings();applyRoleUI();translateStaticUI();}
-
-function openWorker(id=null){
-  if(currentRole!=='admin') return toast(t('adminRequired'));
-  $('workerForm').reset();$('workerEditId').value='';$('workerDialogTitle').textContent=id?t('editWorkerTitle'):t('newWorkerTitle');
-  if(id){const w=getWorker(id);if(!w)return;$('workerEditId').value=w.id;$('workerName').value=w.name;$('workerPhone').value=w.phone;$('workerNote').value=w.note||'';}
-  $('workerDialog').showModal();
-}
-function openPayment(id=null,workerId=null){
-  if(currentRole!=='admin') return toast(t('adminRequired'));
-  if(!state.workers.length){toast(t('addWorkerFirst'));return openWorker();}
-  $('paymentForm').reset();$('paymentEditId').value='';$('paymentDate').value=today();$('paymentStatus').value='paid';renderPaymentWorkerOptions();$('paymentDialogTitle').textContent=id?t('editPaymentTitle'):t('newPaymentTitle');
-  if(id){const p=state.payments.find(x=>x.id===id);if(!p)return;$('paymentEditId').value=p.id;$('paymentWorker').value=p.workerId;$('paymentAmount').value=p.amount;$('paymentDate').value=p.date;$('paymentStatus').value=p.status;$('paymentObservation').value=p.observation||'';} else if(workerId){$('paymentWorker').value=workerId;}
-  $('paymentDialog').showModal();
-}
-function askConfirm(title,text,cb){$('confirmTitle').textContent=title;$('confirmText').textContent=text;confirmCallback=cb;$('confirmDialog').showModal();}
-
-$('workerForm').addEventListener('submit',async e=>{
-  if(e.submitter?.value==='cancel')return;e.preventDefault();
-  const name=$('workerName').value.trim(),phone=$('workerPhone').value.trim(),note=$('workerNote').value.trim(),id=$('workerEditId').value;
-  if(!name||!phone)return toast(t('requiredNamePhone'));
-  try{await api('upsert_worker',{worker:{id:id||undefined,name,phone,note}});$('workerDialog').close();await syncData(true);toast(id?t('workerEdited'):t('workerSaved'));}catch(err){toast(err.message);}
-});
-$('paymentForm').addEventListener('submit',async e=>{
-  if(e.submitter?.value==='cancel')return;e.preventDefault();
-  const workerId=$('paymentWorker').value,amount=Number($('paymentAmount').value),date=$('paymentDate').value,status=$('paymentStatus').value,observation=$('paymentObservation').value.trim(),id=$('paymentEditId').value;
-  if(!workerId||!date||!(amount>=0))return toast('Complétez les champs obligatoires');
-  try{const out=await api('upsert_payment',{payment:{id:id||undefined,worker_id:workerId,amount,currency:state.settings.currency,payment_date:date,status,observation}});$('paymentDialog').close();await syncData(true);toast(id?t('paymentEdited'):t('paymentSaved'));const payment=mapPayment(out.payment);if(status==='paid')setTimeout(()=>askConfirm('Envoyer le reçu WhatsApp ?','Le paiement est enregistré. Voulez-vous ouvrir WhatsApp avec le message déjà préparé ?',()=>openWhatsApp(payment)),120);}catch(err){toast(err.message);}
-});
-$('confirmActionBtn').addEventListener('click',e=>{e.preventDefault();$('confirmDialog').close();const cb=confirmCallback;confirmCallback=null;cb?.();});
-
-document.addEventListener('click',e=>{
-  const tab=e.target.closest('.tab');if(tab)return switchView(tab.dataset.view);
-  const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset;
-  if(action==='process-payment') return openProcessPayment(id);
-  if(action==='whatsapp'){const p=state.payments.find(x=>x.id===id);if(p)openWhatsApp(p);}
-  if(action==='edit-payment')openPayment(id);
-  if(action==='delete-payment')askConfirm('Supprimer ce paiement ?','Il sera supprimé pour tous les téléphones connectés.',async()=>{try{await api('delete_payment',{id});await syncData(true);toast('Paiement supprimé');}catch(e){toast(e.message);}});
-  if(action==='pay-worker')openPayment(null,id);
-  if(action==='edit-worker')openWorker(id);
-  if(action==='delete-worker'){const count=state.payments.filter(p=>p.workerId===id).length;askConfirm('Supprimer ce travailleur ?',count?`Il a ${count} paiement(s). Ils seront aussi supprimés pour tous les utilisateurs.`:'Cette opération ne peut pas être annulée.',async()=>{try{await api('delete_worker',{id});await syncData(true);toast('Travailleur supprimé');}catch(e){toast(e.message);}});}
-});
-
-$('newWorkerBtn').onclick=()=>openWorker();$('quickWorkerBtn').onclick=()=>openWorker();$('newPaymentBtn').onclick=()=>openPayment();$('quickPaymentBtn').onclick=()=>openPayment();
-$('paymentSearch').addEventListener('input',renderPayments);$('statusFilter').addEventListener('change',renderPayments);$('workerSearch').addEventListener('input',renderWorkers);
-
-function xlsxXmlEsc(v){
-  return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-}
-function xlsxColName(n){
-  let s=''; while(n){ n--; s=String.fromCharCode(65+(n%26))+s; n=Math.floor(n/26); } return s;
-}
-function excelDateSerial(value){
-  if(!value) return null;
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(value))
-    ? new Date(`${value}T00:00:00Z`)
-    : new Date(value);
-  if(Number.isNaN(d.getTime())) return null;
-  return d.getTime()/86400000 + 25569;
-}
-const XLSX_CRC_TABLE=(()=>{
-  const t=new Uint32Array(256);
-  for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}
-  return t;
-})();
-function xlsxCrc32(bytes){
-  let c=0xFFFFFFFF;
-  for(const b of bytes)c=XLSX_CRC_TABLE[(c^b)&0xFF]^(c>>>8);
-  return (c^0xFFFFFFFF)>>>0;
-}
-function xlsxLe16(v){const b=new Uint8Array(2);new DataView(b.buffer).setUint16(0,v,true);return b;}
-function xlsxLe32(v){const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,v>>>0,true);return b;}
-function xlsxJoin(parts){
-  const len=parts.reduce((s,p)=>s+p.length,0),out=new Uint8Array(len);
-  let o=0; for(const p of parts){out.set(p,o);o+=p.length;} return out;
-}
-function xlsxZipStore(files){
-  const enc=new TextEncoder(), locals=[], centrals=[]; let offset=0;
-  for(const file of files){
-    const name=enc.encode(file.name), data=typeof file.data==='string'?enc.encode(file.data):file.data;
-    const crc=xlsxCrc32(data), size=data.length;
-    const local=xlsxJoin([
-      xlsxLe32(0x04034b50),xlsxLe16(20),xlsxLe16(0x0800),xlsxLe16(0),xlsxLe16(0),xlsxLe16(0),
-      xlsxLe32(crc),xlsxLe32(size),xlsxLe32(size),xlsxLe16(name.length),xlsxLe16(0),name,data
-    ]);
-    locals.push(local);
-    const central=xlsxJoin([
-      xlsxLe32(0x02014b50),xlsxLe16(20),xlsxLe16(20),xlsxLe16(0x0800),xlsxLe16(0),xlsxLe16(0),xlsxLe16(0),
-      xlsxLe32(crc),xlsxLe32(size),xlsxLe32(size),xlsxLe16(name.length),xlsxLe16(0),xlsxLe16(0),
-      xlsxLe16(0),xlsxLe16(0),xlsxLe32(0),xlsxLe32(offset),name
-    ]);
-    centrals.push(central); offset+=local.length;
-  }
-  const central=xlsxJoin(centrals);
-  const end=xlsxJoin([
-    xlsxLe32(0x06054b50),xlsxLe16(0),xlsxLe16(0),xlsxLe16(files.length),xlsxLe16(files.length),
-    xlsxLe32(central.length),xlsxLe32(offset),xlsxLe16(0)
-  ]);
-  return new Blob([...locals,central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-}
-function xlsxTextCell(ref,value,style=0){
-  return `<c r="${ref}" t="inlineStr"${style?` s="${style}"`:''}><is><t xml:space="preserve">${xlsxXmlEsc(value)}</t></is></c>`;
-}
-function xlsxNumCell(ref,value,style=0){
-  if(value===null||value===undefined||Number.isNaN(Number(value)))return `<c r="${ref}"${style?` s="${style}"`:''}/>`;
-  return `<c r="${ref}"${style?` s="${style}"`:''}><v>${Number(value)}</v></c>`;
-}
-function buildPayrollXlsx(){
-  const headers=['N°','Worker ID','Noms','Numéro téléphone','Montant','Devise','Date paiement','Statut','Référence paiement','Traité par','Date de traitement','Observation'];
-  const rows=state.payments.slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))).map(p=>{
-    const w=getWorker(p.workerId);
-    return [
-      paymentNo(p), workerCode(w||{employeeNo:0}), w?.name||'', w?.phone||'', Number(p.amount)||0,
-      p.currency||state.settings.currency, p.date||'',
-      p.status==='paid'?'Payé':p.status==='failed'?'Échec':'En attente',
-      p.paymentReference||'', p.processedBy||'', p.processedAt||'', p.observation||''
-    ];
-  });
-  const widths=[8,14,28,20,16,10,16,14,24,22,21,34];
-  let sheetRows=`<row r="1" ht="24" customHeight="1">`;
-  headers.forEach((h,i)=>sheetRows+=xlsxTextCell(`${xlsxColName(i+1)}1`,h,1));
-  sheetRows+='</row>';
-  rows.forEach((r,ri)=>{
-    const n=ri+2;
-    sheetRows+=`<row r="${n}">`;
-    sheetRows+=xlsxTextCell(`A${n}`,r[0]);
-    sheetRows+=xlsxTextCell(`B${n}`,r[1]);
-    sheetRows+=xlsxTextCell(`C${n}`,r[2]);
-    sheetRows+=xlsxTextCell(`D${n}`,r[3]);
-    sheetRows+=xlsxNumCell(`E${n}`,r[4],2);
-    sheetRows+=xlsxTextCell(`F${n}`,r[5]);
-    sheetRows+=xlsxNumCell(`G${n}`,excelDateSerial(r[6]),3);
-    sheetRows+=xlsxTextCell(`H${n}`,r[7]);
-    sheetRows+=xlsxTextCell(`I${n}`,r[8]);
-    sheetRows+=xlsxTextCell(`J${n}`,r[9]);
-    sheetRows+=xlsxNumCell(`K${n}`,excelDateSerial(r[10]),4);
-    sheetRows+=xlsxTextCell(`L${n}`,r[11]);
-    sheetRows+='</row>';
-  });
-  const last=Math.max(1,rows.length+1);
-  const cols=widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:L${last}"/>
-<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>`;
-  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy hh:mm"/></numFmts>
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF155EEF"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border/><border><left style="thin"><color rgb="FFD0D5DD"/></left><right style="thin"><color rgb="FFD0D5DD"/></right><top style="thin"><color rgb="FFD0D5DD"/></top><bottom style="thin"><color rgb="FFD0D5DD"/></bottom><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const files=[
-    {name:'[Content_Types].xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`},
-    {name:'_rels/.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`},
-    {name:'xl/workbook.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Paiements BL3" sheetId="1" r:id="rId1"/></sheets></workbook>`},
-    {name:'xl/_rels/workbook.xml.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
-    {name:'xl/styles.xml',data:styles},
-    {name:'xl/worksheets/sheet1.xml',data:sheet},
-    {name:'docProps/core.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>BL3 Paiement des salaires</dc:title><dc:creator>BL3 Salary App</dc:creator><cp:lastModifiedBy>BL3 Salary App</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString()}</dcterms:created></cp:coreProperties>`},
-    {name:'docProps/app.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>BL3 Salary App</Application></Properties>`}
-  ];
-  return xlsxZipStore(files);
-}
-
-function download(filename,content,type='text/plain'){const blob=new Blob([content],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);}
-$('exportCsvBtn').onclick=()=>{
-  try{
-    const blob=buildPayrollXlsx();
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download=`BL3_Salaires_${today()}.xlsx`;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    toast('Fichier Excel exporté');
-  }catch(e){console.error(e);toast('Erreur pendant l’export Excel');}
-};
-$('backupBtn').onclick=()=>{download(`sauvegarde_salaires_${today()}.json`,JSON.stringify({workers:state.workers,payments:state.payments,settings:state.settings},null,2),'application/json');toast('Sauvegarde créée');};
-$('restoreInput').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.workers)||!Array.isArray(data.payments))throw new Error('Fichier invalide');const map=new Map();for(const w of data.workers){const out=await api('upsert_worker',{worker:{name:w.name,phone:w.phone,note:w.note||''}});map.set(w.id,out.worker.id);}for(const p of data.payments){const wid=map.get(p.workerId)||p.worker_id;if(!wid)continue;await api('upsert_payment',{payment:{worker_id:wid,amount:p.amount,currency:p.currency||state.settings.currency,payment_date:p.date||p.payment_date,status:p.status||'paid',observation:p.observation||''}});}await syncData(true);toast('Sauvegarde importée dans le registre partagé');}catch(err){toast(err.message||'Fichier invalide');}e.target.value='';});
-$('clearBtn').onclick=()=>askConfirm('Effacer TOUTES les données partagées ?','Cette action supprimera les travailleurs et paiements pour tous les téléphones. Faites une sauvegarde avant.',async()=>{try{for(const w of [...state.workers])await api('delete_worker',{id:w.id});await syncData(true);toast('Toutes les données ont été effacées');}catch(e){toast(e.message);}});
-$('saveSettingsBtn').onclick=()=>{state.settings.siteName=$('siteNameInput').value.trim()||'Bolebole 3';state.settings.currency=$('currencyInput').value;saveSettings();renderAll();toast('Configuration enregistrée sur cet appareil');};
-
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;$('installBtn').classList.remove('hidden');});
-$('installBtn').onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$('installBtn').classList.add('hidden');};
-window.addEventListener('focus',()=>syncData(true));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncData(true);});
-setInterval(()=>syncData(true),15000);
-
-renderAll();
-bootAuth();
+render();
+if(accessCode)api('ping').then(d=>{currentRole=d.role;sync(false)}).catch(()=>logout(false));
