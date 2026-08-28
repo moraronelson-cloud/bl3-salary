@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const fmtDate=d=>{if(!d)return'—';const a=String(d).slice(0,10).split('-');return a.length===3?`${a[2]}/${a[1]}/${a[0]}`:String(d)};
-let currentLang=localStorage.getItem(LANG_KEY)||'en',accessCode=localStorage.getItem(ACCESS_KEY)||'',currentRole='',view='home',activeRoundId=null;
+let currentLang=localStorage.getItem(LANG_KEY)||'en',accessCode=localStorage.getItem(ACCESS_KEY)||'',currentRole='',view='home',activeRoundId=null,scopedView='round';
 const params=new URLSearchParams(location.search),scopeRoundId=params.get('scope')==='round'?params.get('round'):null;
 let state={workers:[],payments:[],roles:[],rounds:[]};
 
